@@ -2,6 +2,7 @@ import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import { VideoWalkthrough } from '../components/VideoWalkthrough';
 import {
   EXPORT_DATASETS,
   EXPORT_PARAMS,
@@ -33,8 +34,499 @@ import {
   STARTER_VERCEL,
   STARTER_VERIFY,
 } from '../data/starter';
+import { videoBySection } from '../data/videos';
+
+const STARTER_ENV_LOCAL = `# .env.local — complete working example for local development
+NEXT_PUBLIC_BELFRY_DOMAIN=valleyofthecommons.com
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+BELFRY_CLIENT_ID=openbelfry-nextjs-starter
+BELFRY_API_URL=
+SESSION_SECRET=<paste the 64-hex output of: openssl rand -hex 32>
+NEXT_PUBLIC_BELFRY_DEMO_MODE=true
+
+# Production: NEXT_PUBLIC_APP_URL=https://your-app.example (no trailing slash),
+# SESSION_SECRET must be a 32+ char random value, NEXT_PUBLIC_BELFRY_DEMO_MODE=false.
+# The approved app URI is <NEXT_PUBLIC_APP_URL>/api/auth/callback.`;
+
+const STARTER_PKCE_TS = `// src/lib/belfry-auth.ts — exact PKCE, discovery and token code (Node 20+)
+import { createHash, randomBytes } from "node:crypto";
+
+/** 32 random bytes -> 43 base64url chars (RFC 7636 allows 43-128). */
+export function generateCodeVerifier(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/** S256 code_challenge = BASE64URL(SHA256(ASCII(verifier))). */
+export function generateCodeChallenge(verifier: string): string {
+  return createHash("sha256").update(verifier, "ascii").digest("base64url");
+}
+
+/** Unguessable OAuth state (24 random bytes -> 32 base64url chars). */
+export function generateState(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+export function buildAuthorizeUrl(
+  discovery: { sign_in?: { connect?: { authorize?: string } } },
+  params: {
+    clientId: string;
+    redirectUri: string;
+    state: string;
+    codeChallenge: string;
+    prompt?: "none";
+  },
+): string {
+  const base =
+    discovery.sign_in?.connect?.authorize ?? "https://belfry.<domain>/connect/authorize";
+  const url = new URL(base);
+  url.searchParams.set("client_id", params.clientId);
+  url.searchParams.set("redirect_uri", params.redirectUri);
+  url.searchParams.set("state", params.state);
+  url.searchParams.set("code_challenge", params.codeChallenge);
+  url.searchParams.set("code_challenge_method", "S256");
+  if (params.prompt) url.searchParams.set("prompt", params.prompt);
+  return url.toString();
+}
+
+export async function exchangeAuthorizationCode(
+  tokenEndpoint: string,
+  params: { code: string; clientId: string; redirectUri: string; codeVerifier: string },
+): Promise<{ bunker_url: string; token_type: "bunker"; pubkey: string; npub: string }> {
+  const response = await fetch(tokenEndpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      grant_type: "authorization_code",
+      code: params.code,
+      client_id: params.clientId,
+      redirect_uri: params.redirectUri,
+      code_verifier: params.codeVerifier,
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(4_000),
+  });
+  const body = await response.json();
+  if (!response.ok) {
+    throw new Error(typeof body?.error === "string" ? body.error : \`http_\${response.status}\`);
+  }
+  return body;
+}`;
+
+const STARTER_LOGIN_ROUTE = `// src/app/api/auth/login/route.ts (verified)
+import { NextRequest, NextResponse } from "next/server";
+
+import {
+  buildAuthorizeUrl,
+  discoverBelfry,
+  generateCodeChallenge,
+  generateCodeVerifier,
+  generateState,
+} from "@/lib/belfry-auth";
+import {
+  getBelfryDomain,
+  getCallbackUrl,
+  getClientId,
+  isSecureAppUrl,
+} from "@/lib/config";
+import {
+  OAUTH_TX_COOKIE_NAME,
+  oauthTransactionCookieOptions,
+  sealOAuthTransaction,
+} from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+function failureRedirect(request: NextRequest, code: string): NextResponse {
+  const url = new URL("/", request.nextUrl.origin);
+  url.searchParams.set("error", code);
+  const response = NextResponse.redirect(url, 302);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+export async function GET(request: NextRequest) {
+  let domain: string;
+  let callbackUrl: string;
+  let clientId: string;
+  let secure: boolean;
+
+  try {
+    domain = getBelfryDomain();
+    callbackUrl = getCallbackUrl();
+    clientId = getClientId();
+    secure = isSecureAppUrl();
+  } catch {
+    return failureRedirect(request, "config_error");
+  }
+
+  // Discovery failures fall back to the protocol defaults and do not block sign-in.
+  const discovery = await discoverBelfry(domain);
+
+  const state = generateState();
+  const codeVerifier = generateCodeVerifier();
+  const codeChallenge = generateCodeChallenge(codeVerifier);
+
+  let authorizeUrl: string;
+  let transactionToken: string;
+  try {
+    authorizeUrl = buildAuthorizeUrl(discovery, {
+      clientId,
+      redirectUri: callbackUrl,
+      state,
+      codeChallenge,
+    });
+    transactionToken = sealOAuthTransaction({
+      state,
+      codeVerifier,
+      redirectUri: callbackUrl,
+      domain,
+    });
+  } catch {
+    return failureRedirect(request, "config_error");
+  }
+
+  const response = NextResponse.redirect(authorizeUrl, 302);
+  response.cookies.set(
+    OAUTH_TX_COOKIE_NAME,
+    transactionToken,
+    oauthTransactionCookieOptions(secure),
+  );
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}`;
+
+const STARTER_CALLBACK_ROUTE = `// src/app/api/auth/callback/route.ts (verified)
+import { NextRequest, NextResponse } from "next/server";
+
+import { sanitizeErrorCode } from "@/lib/auth-errors";
+import {
+  BelfryAuthError,
+  compactDiscovery,
+  discoverBelfry,
+  exchangeAuthorizationCode,
+} from "@/lib/belfry-auth";
+import {
+  getBelfryApiUrlOverride,
+  getClientId,
+  isSecureAppUrl,
+} from "@/lib/config";
+import {
+  OAUTH_TX_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+  clearCookieOptions,
+  safeEqualString,
+  sealSession,
+  sessionCookieOptions,
+  unsealOAuthTransaction,
+} from "@/lib/session";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const secure = isSecureAppUrl();
+  const params = request.nextUrl.searchParams;
+
+  const clearTransaction = (response: NextResponse): NextResponse => {
+    response.cookies.set(OAUTH_TX_COOKIE_NAME, "", clearCookieOptions(secure));
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  };
+
+  const fail = (code: string): NextResponse => {
+    const url = new URL("/", request.nextUrl.origin);
+    url.searchParams.set("error", code);
+    return clearTransaction(NextResponse.redirect(url, 303));
+  };
+
+  // Belfry may return ?error=login_required (or another code) instead of ?code=.
+  const returnedError = params.get("error");
+  if (returnedError !== null) {
+    return fail(sanitizeErrorCode(returnedError) ?? "access_denied");
+  }
+
+  const transaction = unsealOAuthTransaction(
+    request.cookies.get(OAUTH_TX_COOKIE_NAME)?.value,
+  );
+  if (!transaction) {
+    return fail("missing_transaction");
+  }
+
+  const code = params.get("code")?.trim() ?? "";
+  const state = params.get("state")?.trim() ?? "";
+  if (!code || !state) {
+    return fail("invalid_request");
+  }
+  if (!safeEqualString(state, transaction.state)) {
+    return fail("invalid_state");
+  }
+
+  let discovery;
+  try {
+    discovery = await discoverBelfry(transaction.domain);
+  } catch {
+    return fail("config_error");
+  }
+
+  let token;
+  try {
+    token = await exchangeAuthorizationCode(discovery, {
+      code,
+      clientId: getClientId(),
+      redirectUri: transaction.redirectUri,
+      codeVerifier: transaction.codeVerifier,
+    });
+  } catch (error) {
+    const code =
+      error instanceof BelfryAuthError
+        ? (sanitizeErrorCode(error.code) ?? "token_exchange_failed")
+        : "token_exchange_failed";
+    return fail(code);
+  }
+
+  let sealedSession: string;
+  try {
+    sealedSession = sealSession({
+      mode: "belfry",
+      pubkey: token.pubkey,
+      npub: token.npub,
+      bunkerUrl: token.bunker_url,
+      nip05: null,
+      member: false,
+      steward: false,
+      email: null,
+      passes: [],
+      profile: {},
+      discovery: compactDiscovery(discovery, {
+        apiBaseOverride: getBelfryApiUrlOverride(),
+      }),
+    });
+  } catch {
+    return fail("config_error");
+  }
+
+  const response = clearTransaction(
+    NextResponse.redirect(new URL("/dashboard", request.nextUrl.origin), 303),
+  );
+  response.cookies.set(
+    SESSION_COOKIE_NAME,
+    sealedSession,
+    sessionCookieOptions(secure),
+  );
+  return response;
+}`;
+
+const STARTER_EXPORT_ROUTE = `// src/app/api/belfry/export/route.ts (verified route path)
+// If you prefer the shorter /api/export path, add src/app/api/export/route.ts:
+//   export { GET } from "../belfry/export/route";
+import { NextRequest, NextResponse } from "next/server";
+
+import { getActiveSession } from "@/lib/active-session";
+import {
+  buildExportFilename,
+  flattenSessionForExport,
+  isExportDataset,
+  isExportFormat,
+  pickExportFields,
+  resolveSelectedFields,
+  toCsv,
+  toJson,
+} from "@/lib/export";
+
+export const dynamic = "force-dynamic";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function errorJson(status: number, error: string, message: string): NextResponse {
+  return NextResponse.json({ error, message }, { status, headers: NO_STORE });
+}
+
+export async function GET(request: NextRequest) {
+  const session = getActiveSession(request.cookies);
+  if (!session) {
+    return errorJson(401, "unauthenticated", "Sign in with Belfry to export your data.");
+  }
+
+  const params = request.nextUrl.searchParams;
+
+  const format = params.get("format") ?? "csv";
+  if (!isExportFormat(format)) {
+    return errorJson(400, "invalid_format", "format must be either csv or json.");
+  }
+
+  const dataset = params.get("dataset") ?? "all";
+  if (!isExportDataset(dataset)) {
+    return errorJson(
+      400,
+      "invalid_dataset",
+      "dataset must be one of: passes, profile, all.",
+    );
+  }
+
+  let fields: string[];
+  if (params.has("fields")) {
+    const rawFields = params.get("fields") ?? "";
+    fields = resolveSelectedFields(dataset, rawFields.split(","));
+    if (fields.length === 0) {
+      return errorJson(
+        400,
+        "invalid_fields",
+        \`fields must include at least one column from the "\${dataset}" dataset.\`,
+      );
+    }
+  } else {
+    fields = resolveSelectedFields(dataset);
+  }
+
+  const rows = flattenSessionForExport(session, dataset);
+  const projected = pickExportFields(rows, fields);
+  const filename = buildExportFilename(dataset, format);
+
+  const body =
+    format === "csv" ? toCsv(projected, fields) : \`\${toJson(projected, true)}\\n\`;
+  const contentType =
+    format === "csv" ? "text/csv; charset=utf-8" : "application/json; charset=utf-8";
+
+  return new NextResponse(body, {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Content-Disposition": \`attachment; filename="\${filename}"\`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}`;
+
+const STARTER_EXPORT_LIB = `// src/lib/export.ts — RFC 4180 CSV + JSON implementation (verified)
+import type { BelfryPass, BelfrySession, ExportDataset, ExportRow } from "./types";
+
+/** RFC 4180: null/undefined -> empty; objects/arrays -> compact JSON;
+ *  fields with comma, quote, CR or LF are quoted and inner quotes doubled. */
+export function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  let text: string;
+  if (typeof value === "string") text = value;
+  else if (value instanceof Date) text = value.toISOString();
+  else if (typeof value === "object") text = JSON.stringify(value) ?? "";
+  else text = String(value);
+  if (/[",\\r\\n]/.test(text)) return \`"\${text.replace(/"/g, '""')}"\`;
+  return text;
+}
+
+/** RFC 4180 CSV: header row, CRLF records, trailing CRLF. */
+export function toCsv(
+  rows: ExportRow[],
+  columns?: Array<string | { key: string; header?: string }>,
+): string {
+  const resolved = (columns ?? []).map((column) =>
+    typeof column === "string"
+      ? { key: column, header: column }
+      : { key: column.key, header: column.header ?? column.key },
+  );
+  const cols =
+    resolved.length > 0
+      ? resolved
+      : Array.from(new Set(rows.flatMap((row) => Object.keys(row)))).map((key) => ({
+          key,
+          header: key,
+        }));
+  if (cols.length === 0) return "";
+  const lines = [cols.map((c) => escapeCsvCell(c.header)).join(",")];
+  for (const row of rows) {
+    lines.push(cols.map((c) => escapeCsvCell(row[c.key])).join(","));
+  }
+  return \`\${lines.join("\\r\\n")}\\r\\n\`;
+}
+
+/** Pretty-print JSON with two spaces (the route appends a trailing newline). */
+export function toJson(data: unknown, pretty = true): string {
+  const json = pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
+  return json ?? "null";
+}
+
+export function buildExportFilename(
+  dataset: ExportDataset,
+  format: "csv" | "json",
+  now: Date = new Date(),
+): string {
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\\.\\d{3}Z$/, "Z");
+  return \`belfry-\${dataset}-\${stamp}.\${format}\`;
+}
+
+export function flattenSessionForExport(
+  session: BelfrySession,
+  dataset: ExportDataset,
+): ExportRow[] {
+  const profileRow: ExportRow = {
+    pubkey: session.pubkey,
+    npub: session.npub,
+    nip05: session.nip05 ?? null,
+    email: session.email ?? null,
+    auth_mode: session.mode,
+    member: session.member,
+    steward: session.steward,
+    name: session.profile?.name ?? null,
+    display_name: session.profile?.displayName ?? null,
+    about: session.profile?.about ?? null,
+    picture: session.profile?.picture ?? null,
+    website: session.profile?.website ?? null,
+    pass_count: session.passes.length,
+    active_pass: session.passes.some(
+      (p) => typeof p.state === "string" && p.state.trim().toLowerCase() === "active",
+    ),
+  };
+  const passFields = (pass: BelfryPass): ExportRow => ({
+    id: pass.id,
+    state: pass.state,
+    tier: pass.tier ?? null,
+    date_start: pass.date_start ?? null,
+    date_end: pass.date_end ?? null,
+    payment: pass.payment ?? null,
+    tokens: pass.tokens ?? 0,
+  });
+  if (dataset === "passes") return session.passes.map(passFields);
+  if (dataset === "profile") return [profileRow];
+  const base: ExportRow = {
+    pubkey: profileRow.pubkey,
+    npub: profileRow.npub,
+    nip05: profileRow.nip05,
+    email: profileRow.email,
+    auth_mode: profileRow.auth_mode,
+    member: profileRow.member,
+    steward: profileRow.steward,
+    name: profileRow.name,
+    display_name: profileRow.display_name,
+    about: profileRow.about,
+    picture: profileRow.picture,
+    website: profileRow.website,
+    pass_count: profileRow.pass_count,
+  };
+  if (session.passes.length === 0) {
+    return [
+      {
+        ...base,
+        pass_id: null, pass_state: null, pass_tier: null,
+        pass_date_start: null, pass_date_end: null,
+        pass_payment: null, pass_tokens: null, pass_active: false,
+      },
+    ];
+  }
+  return session.passes.map((pass) => ({
+    ...base,
+    pass_id: pass.id,
+    pass_state: pass.state,
+    pass_tier: pass.tier ?? null,
+    pass_date_start: pass.date_start ?? null,
+    pass_date_end: pass.date_end ?? null,
+    pass_payment: pass.payment ?? null,
+    pass_tokens: pass.tokens ?? 0,
+    pass_active: typeof pass.state === "string" && pass.state.trim().toLowerCase() === "active",
+  }));
+  // Note: bunkerUrl is deliberately never included in any export dataset.
+}`;
 
 export function NextjsStarter() {
+  const video = videoBySection('sign-in');
   return (
     <div className="section">
       <PageHeader
@@ -59,6 +551,24 @@ export function NextjsStarter() {
         }
       />
 
+      <VideoWalkthrough
+        title={video.title}
+        subtitle={video.subtitle}
+        duration={video.duration}
+        src={video.src}
+        chapters={video.chapters}
+        sectionHref="#sign-in"
+        sectionLabel="Full OAuth + NIP-46 specification"
+      />
+      <Callout type="info" title="Video 1 also anchors the Sign in with Belfry specification">
+        <p>
+          The same walkthrough is embedded at the top of{' '}
+          <a href="#sign-in">Sign in with Belfry</a> ({video.filename}, {video.duration}), together with
+          the complete <code>prompt=none</code> 403, admin approval (kinds 8550/8551/8552) and fixed
+          port 43123 troubleshooting callouts.
+        </p>
+      </Callout>
+
       <ul className="check-list">
         {STARTER_FACTS.map((fact) => (
           <li key={fact}>{fact}</li>
@@ -77,7 +587,7 @@ export function NextjsStarter() {
         <code>valleyofthecommons.com</code>. The first sign-in from an unapproved app creates an admin
         approval request. The demo button appears only when <code>NEXT_PUBLIC_BELFRY_DEMO_MODE=true</code>.
       </p>
-      <h3>Verify everything locally</h3>
+      <h3 id="nextjs-verify">Verify everything locally</h3>
       <CodeBlock code={STARTER_VERIFY} lang="bash" title="Checks" />
 
       <h2 id="nextjs-env">Environment variables</h2>
@@ -113,6 +623,8 @@ export function NextjsStarter() {
           <li key={note}>{note}</li>
         ))}
       </ul>
+      <h3 id="nextjs-env-local">Full .env.local example</h3>
+      <CodeBlock code={STARTER_ENV_LOCAL} lang="dotenv" title=".env.local (working local values)" />
       <CodeBlock
         code={`# Public Belfry community domain used for discovery (https://<domain>/.well-known/belfry.json)
 NEXT_PUBLIC_BELFRY_DOMAIN=valleyofthecommons.com
@@ -143,7 +655,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         <code>discovery.py</code>, and <code>apps.py</code>).
       </p>
 
-      <h3>1. Discovery</h3>
+      <h3 id="nextjs-discovery">1. Discovery</h3>
       <p>
         <code>discoverBelfry(domain)</code> requests <code>GET https://&lt;domain&gt;/.well-known/belfry.json</code>{' '}
         with <code>Accept: application/json</code>. The document advertises <code>name</code>,{' '}
@@ -172,7 +684,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         limit.
       </p>
 
-      <h3>2. Authorize redirect (PKCE S256)</h3>
+      <h3 id="nextjs-authorize">2. Authorize redirect (PKCE S256)</h3>
       <p>
         <code>GET /api/auth/login</code> generates a 43-character PKCE <code>code_verifier</code> (
         <code>generateCodeVerifier</code>), its <code>code_challenge = BASE64URL(SHA256(verifier))</code>{' '}
@@ -187,7 +699,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         e-mail code or passkey.
       </p>
 
-      <h3>3. Callback and token exchange</h3>
+      <h3 id="nextjs-callback">3. Callback and token exchange</h3>
       <p>
         Belfry redirects back to <code>GET /api/auth/callback?code=...&amp;state=...</code>, or with{' '}
         <code>?error=login_required</code> (for example after a silent <code>prompt=none</code> attempt).
@@ -205,7 +717,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         and never reflects raw upstream text.
       </p>
 
-      <h3>4. Signed session cookie</h3>
+      <h3 id="nextjs-session">4. Signed session cookie</h3>
       <CodeBlock code={STARTER_SESSION_FORMAT} lang="text" title="belfry_session token" />
       <ul className="check-list">
         {STARTER_SESSION_FACTS.map((fact) => (
@@ -216,7 +728,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         <p>{STARTER_SESSION_WARNING}</p>
       </Callout>
 
-      <h3>5. Sign out</h3>
+      <h3 id="nextjs-logout">5. Sign out</h3>
       <CodeBlock code={STARTER_LOGOUT} lang="http" title="Logout routes" />
 
       <h2 id="nextjs-approval">Admin approval (8550 / 8551)</h2>
@@ -336,7 +848,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
         ))}
       </ul>
 
-      <h3>Datasets and export customization</h3>
+      <h3 id="nextjs-datasets">Datasets and export customization</h3>
       <p>
         All export logic lives in <code>src/lib/export.ts</code> and is shared by the dashboard preview
         and the download route, so what the browser previews is byte-for-byte what gets downloaded (apart
@@ -370,7 +882,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
       </ul>
       <div className="two-col">
         <div className="panel">
-          <h3>Add or change a field</h3>
+          <h3 id="nextjs-field-extend">Add or change a field</h3>
           <ol className="number-list">
             {STARTER_EXTEND_FIELD.map((step) => (
               <li key={step}>{step}</li>
@@ -378,7 +890,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
           </ol>
         </div>
         <div className="panel">
-          <h3>Add a dataset</h3>
+          <h3 id="nextjs-dataset-add">Add a dataset</h3>
           <ol className="number-list">
             {STARTER_ADD_DATASET.map((step) => (
               <li key={step}>{step}</li>
@@ -386,6 +898,28 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
           </ol>
         </div>
       </div>
+
+      <h2 id="nextjs-code">Route handlers &amp; export implementation code</h2>
+      <p>
+        These are the actual App Router route handlers and library functions from{' '}
+        <code>openbelfry-nextjs-starter/src/</code>. The verified export path is{' '}
+        <code>/api/belfry/export</code>; the snippet notes the one-line re-export if you want to mount
+        the same handler at <code>/api/export</code>.
+      </p>
+      <h3 id="nextjs-pkce-code">PKCE, authorize URL and token exchange</h3>
+      <CodeBlock code={STARTER_PKCE_TS} lang="ts" title="src/lib/belfry-auth.ts (core functions)" />
+      <h3 id="nextjs-login-code">App Router handler: GET /api/auth/login</h3>
+      <CodeBlock code={STARTER_LOGIN_ROUTE} lang="ts" title="src/app/api/auth/login/route.ts" />
+      <h3 id="nextjs-callback-code">App Router handler: GET /api/auth/callback</h3>
+      <CodeBlock code={STARTER_CALLBACK_ROUTE} lang="ts" title="src/app/api/auth/callback/route.ts" />
+      <h3 id="nextjs-export-code">App Router handler: GET /api/belfry/export (alias /api/export)</h3>
+      <CodeBlock
+        code={STARTER_EXPORT_ROUTE}
+        lang="ts"
+        title="src/app/api/belfry/export/route.ts"
+      />
+      <h3 id="nextjs-export-lib-code">RFC 4180 CSV + JSON export implementation</h3>
+      <CodeBlock code={STARTER_EXPORT_LIB} lang="ts" title="src/lib/export.ts (CSV/JSON + flattening)" />
 
       <h2 id="nextjs-structure">Project structure</h2>
       <CodeBlock code={STARTER_STRUCTURE} lang="text" title="openbelfry-nextjs-starter/" />
@@ -417,13 +951,13 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
       </p>
 
       <h2 id="nextjs-deploy">Deployment</h2>
-      <h3>Vercel</h3>
+      <h3 id="nextjs-vercel">Vercel</h3>
       <ol className="number-list">
         {STARTER_VERCEL.map((step) => (
           <li key={step}>{step}</li>
         ))}
       </ol>
-      <h3>Docker</h3>
+      <h3 id="nextjs-docker">Docker</h3>
       <p>
         The included <code>Dockerfile</code> builds the app on <code>node:22-alpine</code>, installs
         production dependencies only in the runtime stage, and runs <code>next start</code> as a non-root
@@ -435,7 +969,7 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
           <li key={note}>{note}</li>
         ))}
       </ul>
-      <h3>Production checklist</h3>
+      <h3 id="nextjs-checklist">Production checklist</h3>
       <ul className="todo-checklist">
         {STARTER_CHECKLIST.map((item) => (
           <li key={item}>
@@ -446,6 +980,14 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
       </ul>
 
       <h2 id="nextjs-troubleshooting">Troubleshooting</h2>
+      <Callout type="warn" title="Dedicated callouts live in the Sign in with Belfry guide">
+        <p>
+          For the three protocol-level failures — <code>prompt=none</code> returning HTTP 403 before
+          approval (<code>connect.py:594</code>), admin approval with kinds 8550/8551/8552 at{' '}
+          <code>belfry.&lt;domain&gt;/apps</code>, and why the fixed callback port 43123 avoids
+          re-approval — see the <a href="#sign-in-troubleshooting">troubleshooting callouts</a>.
+        </p>
+      </Callout>
       <div className="table-wrap">
         <table>
           <thead>

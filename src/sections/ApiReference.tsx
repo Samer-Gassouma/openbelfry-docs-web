@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { PageHeader } from '../components/PageHeader';
@@ -59,14 +59,27 @@ const LEGACY_ROWS = [
 ];
 
 const SERVICE_FILTERS = ['All', 'onboarding', 'connect', 'guardrail', 'signer', 'relay', 'blossom', 'apps'];
+const AUTH_FILTERS = ['All', 'Public', 'NIP-98', 'OAuth', 'Session', 'Internal'];
 
 export function ApiReference() {
   const [filter, setFilter] = useState('All');
+  const [authFilter, setAuthFilter] = useState('All');
   const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+
+  const toggleExpanded = (key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return VERIFIED_ENDPOINTS.filter((e) => {
+      if (authFilter !== 'All' && e.authType !== authFilter) return false;
       const matchesService =
         filter === 'All' ||
         e.service.toLowerCase().includes(filter.toLowerCase()) ||
@@ -75,12 +88,23 @@ export function ApiReference() {
         e.purpose.toLowerCase().includes(filter.toLowerCase());
       if (!matchesService) return false;
       if (!q) return true;
-      return [e.method, e.path, e.host, e.service, e.auth, e.purpose, e.source]
+      return [
+        e.method,
+        e.path,
+        e.host,
+        e.service,
+        e.auth,
+        e.authType,
+        e.purpose,
+        e.source,
+        e.curl,
+        e.response,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q);
     });
-  }, [filter, query]);
+  }, [filter, authFilter, query]);
 
   return (
     <div className="section">
@@ -227,7 +251,7 @@ export function ApiReference() {
           </tbody>
         </table>
       </div>
-      <h3>Legacy OAuth shape on apps.&lt;domain&gt;</h3>
+      <h3 id="api-legacy-oauth">Legacy OAuth shape on apps.&lt;domain&gt;</h3>
       <div className="table-wrap">
         <table>
           <thead>
@@ -258,8 +282,18 @@ export function ApiReference() {
       <h2 id="api-endpoints">Verified endpoint catalog</h2>
       <p>
         {VERIFIED_ENDPOINTS.length} endpoints extracted from the OpenBelfry repositories (method, path,
-        host, service, auth requirement, purpose, source). Filter by service or free text.
+        host, service, auth type, purpose, source). Filter by service, auth type or free text, then
+        expand any row for a copyable cURL example and JSON/HTTP response shape.
       </p>
+      <Callout type="info" title="Reading the cURL examples">
+        <p>
+          Signed calls show <code>Authorization: Nostr &lt;base64(kind-27235 event)&gt;</code>; build
+          that header from the <a href="#api-nip98">NIP-98 section</a> (kind 27235, <code>u</code>,{' '}
+          <code>method</code>, <code>payload</code> tags, 60 s window, single-use id). Blossom uploads
+          use a BUD-02 kind 24242 event instead. Replace <code>&lt;domain&gt;</code> and placeholders
+          with your community’s values.
+        </p>
+      </Callout>
       <div className="filter-bar">
         <div className="filter-pills" role="group" aria-label="Filter by service">
           {SERVICE_FILTERS.map((svc) => (
@@ -278,12 +312,26 @@ export function ApiReference() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter endpoints: method, path, auth, purpose…"
+          placeholder="Filter endpoints: method, path, auth, purpose, cURL…"
           aria-label="Filter endpoints"
         />
       </div>
+      <div className="filter-pills" role="group" aria-label="Filter by auth type">
+        {AUTH_FILTERS.map((type) => (
+          <button
+            key={type}
+            type="button"
+            className={`filter-pill${authFilter === type ? ' is-active' : ''}`}
+            onClick={() => setAuthFilter(type)}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
       <div className="filter-count">
         Showing {filtered.length} of {VERIFIED_ENDPOINTS.length} endpoints
+        {filter !== 'All' ? ` in ${filter}` : ''}
+        {authFilter !== 'All' ? ` · ${authFilter}` : ''}
       </div>
       <div className="table-wrap">
         <table className="endpoint-table">
@@ -291,43 +339,92 @@ export function ApiReference() {
             <tr>
               <th>Method</th>
               <th>Endpoint</th>
-              <th>Auth</th>
+              <th>Auth type</th>
               <th>Purpose</th>
-              <th>Source</th>
+              <th>Example</th>
             </tr>
           </thead>
           <tbody>
-            {filtered.map((e, i) => (
-              <tr key={`${e.method}-${e.path}-${i}`}>
-                <td>
-                  <Pill
-                    tone={
-                      e.method === 'GET'
-                        ? 'lime'
-                        : e.method === 'POST' || e.method === 'PUT'
-                          ? 'orange'
-                          : 'neutral'
-                    }
-                  >
-                    {e.method}
-                  </Pill>
-                </td>
-                <td>
-                  <code className="endpoint-path">{e.path}</code>
-                  <div className="endpoint-host">{e.host}</div>
-                  <div className="endpoint-service">{e.service}</div>
-                </td>
-                <td>{e.auth}</td>
-                <td>{e.purpose}</td>
-                <td><code className="cell-code">{e.source}</code></td>
-              </tr>
-            ))}
+            {filtered.map((e, i) => {
+              const key = `${e.method} ${e.path}`;
+              const isExpanded = expanded.has(key);
+              return (
+                <Fragment key={`${key}-${i}`}>
+                  <tr>
+                    <td>
+                      <Pill
+                        tone={
+                          e.method === 'GET'
+                            ? 'lime'
+                            : e.method === 'POST' || e.method === 'PUT'
+                              ? 'orange'
+                              : 'neutral'
+                        }
+                      >
+                        {e.method}
+                      </Pill>
+                    </td>
+                    <td>
+                      <code className="endpoint-path">{e.path}</code>
+                      <div className="endpoint-host">{e.host}</div>
+                      <div className="endpoint-service">{e.service}</div>
+                    </td>
+                    <td>
+                      <Pill
+                        tone={
+                          e.authType === 'Public'
+                            ? 'lime'
+                            : e.authType === 'NIP-98'
+                              ? 'orange'
+                              : e.authType === 'OAuth'
+                                ? 'neutral'
+                                : e.authType === 'Session'
+                                  ? 'outline'
+                                  : 'danger'
+                        }
+                      >
+                        {e.authType}
+                      </Pill>
+                      <div className="endpoint-host">{e.auth}</div>
+                    </td>
+                    <td>{e.purpose}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="endpoint-expand-btn"
+                        onClick={() => toggleExpanded(key)}
+                        aria-expanded={isExpanded}
+                      >
+                        {isExpanded ? 'Hide cURL & response' : 'cURL & response'}
+                      </button>
+                    </td>
+                  </tr>
+                  {isExpanded && (
+                    <tr className="endpoint-example-row">
+                      <td colSpan={5}>
+                        <div className="endpoint-host">
+                          source: <code>{e.source}</code>
+                        </div>
+                        <div className="endpoint-example-grid">
+                          <CodeBlock code={e.curl} lang="bash" title="cURL example" />
+                          <CodeBlock
+                            code={e.response}
+                            lang={e.responseLang}
+                            title="Example response shape"
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={5}>
                   <div className="empty-row">
-                    No endpoints match “{query}”{filter !== 'All' ? ` in ${filter}` : ''}. Try clearing
-                    the filter.
+                    No endpoints match “{query}”{filter !== 'All' ? ` in ${filter}` : ''}
+                    {authFilter !== 'All' ? ` with ${authFilter} auth` : ''}. Try clearing the filter.
                   </div>
                 </td>
               </tr>
@@ -339,7 +436,7 @@ export function ApiReference() {
       <h2 id="api-errors">Errors, retries, idempotency &amp; session codes</h2>
       <div className="two-col">
         <div className="panel">
-          <h3>Error envelope</h3>
+          <h3 id="api-error-envelope">Error envelope</h3>
           <p>{IDEMPOTENCY.errors}</p>
           <CodeBlock
             code={`HTTP/1.1 403 Forbidden
@@ -355,7 +452,7 @@ Content-Type: application/json
           />
         </div>
         <div className="panel">
-          <h3>Idempotent writes</h3>
+          <h3 id="api-idempotency">Idempotent writes</h3>
           <ul className="check-list compact-checks">
             <li>{IDEMPOTENCY.clientId}</li>
             <li>{IDEMPOTENCY.replay}</li>
@@ -364,7 +461,7 @@ Content-Type: application/json
         </div>
       </div>
 
-      <h3>Session error codes (/api/v1/session &amp; /api/v1/session/verify)</h3>
+      <h3 id="api-session-errors">Session error codes (/api/v1/session &amp; /api/v1/session/verify)</h3>
       <div className="table-wrap">
         <table>
           <thead>

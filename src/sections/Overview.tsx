@@ -3,7 +3,9 @@ import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import { formatVideoTime } from '../components/VideoWalkthrough';
 import { NAV_SECTIONS } from '../data/nav';
+import { VIDEO_WALKTHROUGHS } from '../data/videos';
 
 const SHIPPED = [
   'onboarding :8100',
@@ -97,7 +99,7 @@ export function Overview() {
             <Pill tone="lime">7 guides</Pill>
             <Pill tone="neutral">48 verified endpoints</Pill>
             <Pill tone="neutral">10 MCP tools</Pill>
-            <Pill tone="orange">Format 3 E2EE</Pill>
+            <Pill tone="orange">3 video walkthroughs</Pill>
           </>
         }
       />
@@ -188,6 +190,53 @@ export function Overview() {
             leave the device, and signer identity keys do not decrypt conversations.
           </p>
         </div>
+      </div>
+
+      <h2 id="overview-videos">Video Walkthroughs</h2>
+      <p>
+        Three screen-recorded walkthroughs cover the core developer paths. Play each preview inline
+        or jump straight to the full section with embedded chapters, copyable code and troubleshooting.
+      </p>
+      <div className="video-showcase-grid">
+        {VIDEO_WALKTHROUGHS.map((video, index) => (
+          <article className="video-showcase-card" key={video.id}>
+            <div className="video-showcase-preview">
+              <video
+                controls
+                playsInline
+                preload="metadata"
+                src={video.src}
+                aria-label={`${video.title} preview`}
+              >
+                Your browser cannot play {video.filename}.
+              </video>
+            </div>
+            <div className="video-showcase-body">
+              <div className="video-showcase-top">
+                <span className="video-showcase-num">Walkthrough {String(index + 1).padStart(2, '0')}</span>
+                <Pill tone="lime">{video.duration}</Pill>
+              </div>
+              <h3 className="video-showcase-title">{video.title}</h3>
+              <p>{video.subtitle}</p>
+              <div className="video-showcase-chapters">
+                {video.chapters.map((chapter) => (
+                  <span className="video-showcase-chapter" key={`${video.id}-${chapter.seconds}`}>
+                    <strong>{formatVideoTime(chapter.seconds)}</strong>
+                    {chapter.label}
+                  </span>
+                ))}
+              </div>
+              <div className="video-showcase-links">
+                <a className="video-showcase-jump" href={video.sectionHref}>
+                  {video.sectionLabel} <span aria-hidden="true">→</span>
+                </a>
+                <a className="video-showcase-download" href={video.src} download>
+                  Download MP4
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
 
       <h2 id="overview-quickstart">Choose your quickstart</h2>

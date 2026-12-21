@@ -1,5 +1,14 @@
 const MCP_ENTRY = '/home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js';
 
+/** Build a realistic MCP TextToolResult JSON envelope for context tools (text output). */
+function mcpText(text: string, isError = false): string {
+  const result: { content: Array<{ type: 'text'; text: string }>; isError?: boolean } = {
+    content: [{ type: 'text', text }],
+  };
+  if (isError) result.isError = true;
+  return JSON.stringify(result, null, 2);
+}
+
 export const MCP_OVERVIEW = [
   'Six low-token context tools grounded in data/index.json and four Belfry auth tools: connect_belfry plus fail-closed whoami, check_pass, and export_data_csv.',
   'Default transport is stdio. Optional Streamable HTTP serves at http://127.0.0.1:<port>/mcp (default port 3456).',
@@ -212,6 +221,13 @@ export const MCP_ENV_OVERRIDES = [
   'OPENBELFRY_DOMAIN — default --belfry domain for setup/login',
 ];
 
+export interface McpToolParam {
+  name: string;
+  type: string;
+  required: string;
+  description: string;
+}
+
 export interface McpTool {
   name: string;
   title: string;
@@ -219,6 +235,10 @@ export interface McpTool {
   input: string;
   inputJson: string;
   behavior: string;
+  params: McpToolParam[];
+  responseLabel: string;
+  responseLang: string;
+  response: string;
   detail?: string[];
 }
 
@@ -231,6 +251,31 @@ export const MCP_TOOLS: McpTool[] = [
     inputJson: '{}',
     behavior:
       'Concise structured OpenBelfry stack overview: services, subdomains from the Caddyfile, ports, register/signer model, E2EE format 3, NIP-98/NIP-46 auth.',
+    params: [],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`# OpenBelfry architecture
+
+OpenBelfry gives a community its own digital belfry: identities, channels and direct messages, files, mail, events and website, run by the community itself.
+
+## Stack
+- Onboarding service: FastAPI / Python >=3.12 at server/services/onboarding/belfry_onboarding (port 8100)
+- Signer: Rust belfry-signer at server/services/signer (internal API signer-api:8200; NIP-46 on wss://bunker.<domain>)
+- Community relay: rnostr (port 8080) at wss://relay.<domain> and wss://relay.members.<domain>
+…
+
+## Subdomains (from server/infra/proxy/Caddyfile)
+| Host | Reverse proxy target | Purpose |
+| --- | --- | --- |
+| belfry.<domain> | onboarding:8100 | … |
+
+## Authentication & sign-in
+- protocol: OAuth 2.0 authorization code + PKCE S256 (required; code_challenge length >= 43)
+- endpoints_connect: belfry.<domain>/connect/{authorize,token,revoke,logout} (connect.py)
+
+## Encryption (E2EE)
+- format: 3
+- model: One conversation key pair per conversation. Every device makes its own key at sign-in…`),
     detail: [
       'Reads the architecture section of data/index.json.',
       'Returns stack, components, subdomains table, auth (sign-in, sessions, NIP-46, NIP-98, identity), encryption and key rules.',
@@ -246,6 +291,26 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Compact curated directory and key-file map for one OpenBelfry repo area (server, chat, signer, onboarding, infra), or all when omitted.',
+    params: [
+      {
+        name: 'repo',
+        type: '"server" | "chat" | "signer" | "onboarding" | "infra"',
+        required: 'No',
+        description: 'Repo area to map; omit to return all five maps.',
+      },
+    ],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`# Repo map: server
+root: server
+Onboarding API, signer, relay config, proxy and contracts. Requirements docs beat older docs; code is the last word.
+
+- \`CLAUDE.md\` [doc] — Rules, current status, where to look first; requirements docs/*.md outrank contracts, code is last word
+- \`services/onboarding/belfry_onboarding/app.py\` [file] — create_app: middleware (console_host, dropbox_host, preview_host), registers all route modules
+- \`services/onboarding/belfry_onboarding/connect.py\` [file] — Sign in with <domain>: OAuth 2.0 code + PKCE (connect.py)
+- \`services/onboarding/belfry_onboarding/apps.py\` [file] — app approval (events 8550-8552)
+- \`infra/proxy/Caddyfile\` [file] — public reverse proxy: TLS, rate limits, CSP, admin_only
+…`),
     detail: ['An unknown repo returns an error listing available repo keys.'],
   },
   {
@@ -256,6 +321,25 @@ export const MCP_TOOLS: McpTool[] = [
     inputJson: '{}',
     behavior:
       'Exact step-by-step Sign in with Belfry OAuth 2.0 + PKCE S256 integration spec (belfry.<domain>/connect and apps.<domain>/api/oauth) with a working localhost Next.js/TypeScript snippet and admin approval note.',
+    params: [],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`# Sign in with Belfry — integration spec (grounded in connect.py / appsignin.py / SKILL.md)
+
+## Endpoints
+
+### Primary: belfry.<domain>/connect (OAuth 2.0 code + PKCE S256)
+- Authorize: GET belfry.<domain>/connect/authorize
+- Token: POST belfry.<domain>/connect/token (JSON or form)
+- Query: client_id, redirect_uri (exact; origin = app address, no query/fragment), state, code_challenge, code_challenge_method=S256[, prompt=none]
+
+## Steps
+1. Discover the belfry: GET https://<domain>/.well-known/belfry.json. Read sign_in.connect (authorize/token/logout) and relays.sign / sign_in.sessions for non-redirect apps.
+2. Register your app address with an admin: approval is keyed on the app address = origin of redirect_uri (no query/fragment)…
+3. Create PKCE: code_verifier = base64url(48 random bytes) (64 chars, within RFC 7636's 43-128)…
+…
+## Admin approval (required)
+Only apps approved by a belfry admin get a session. Apps are known by their address… (kinds 8550/8551/8552)…`),
     detail: [
       'Covers endpoints, admin approval (kinds 8550/8551/8552), PKCE steps, token exchange, NIP-46 connect mode and OAuth mode, NIP-98 rules, sign-out, and non-redirect sessions.',
     ],
@@ -270,6 +354,23 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Verified endpoint list (method, path, host/service, auth requirement, purpose, source) extracted from the OpenBelfry repos. Optional case-insensitive filter by service/host/path/purpose.',
+    params: [
+      {
+        name: 'service',
+        type: 'string',
+        required: 'No',
+        description:
+          'Case-insensitive substring match against service, host, path, auth or purpose (e.g. "onboarding", "connect", "guardrail", "apps", "signer", "relay").',
+      },
+    ],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`# Belfry API endpoints (5)
+- GET /connect/authorize — belfry.<domain> | service: onboarding (connect.py) | auth: browser; requires PKCE S256 code_challenge (>=43 chars) | Sign in with <domain> page: OAuth 2.0 authorize; shows app by address/name, sign-in with e-mail+code, passkey or known browser, admin approval offer. | server/services/onboarding/belfry_onboarding/connect.py
+- POST /connect/token — belfry.<domain> | service: onboarding (connect.py) | auth: client_id + redirect_uri + code_verifier (PKCE); code single-use 300s | Exchange authorization code -> {bunker_url, token_type:"bunker", pubkey, npub}; errors invalid_grant, app_not_approved, own_key, key_taken. | server/services/onboarding/belfry_onboarding/connect.py
+- POST /connect/revoke — belfry.<domain> | service: onboarding (connect.py) | auth: none | App forgets its bunker URL; answers {state:"ok"}…
+- GET /connect/logout — belfry.<domain> | service: onboarding (connect.py) | auth: browser session cookie | End the belfry browser session and signer session…
+- POST /connect/send, /connect/verify, /connect/continue, /connect/approve — belfry.<domain> | service: onboarding (connect.py, under /console/connect/*) | auth: same-origin page flow (flow id + csrf + cookie) | Sign-in wizard steps…`),
     detail: [
       'Filter matches service, host, path, auth or purpose. Example filters: "onboarding", "connect", "guardrail", "apps", "signer", "relay".',
       'No match returns the sorted list of known services.',
@@ -286,6 +387,27 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Fast local BM25 search over the structured OpenBelfry docs index; returns only compact excerpts (file path, heading, score, ≤240-char excerpt) to minimize tokens.',
+    params: [
+      {
+        name: 'query',
+        type: 'string',
+        required: 'Yes',
+        description: 'Keywords to search for (minimum 1 character; tokenized to [a-z0-9_]+ words of length ≥ 2).',
+      },
+      {
+        name: 'limit',
+        type: 'integer 1–20',
+        required: 'No',
+        description: 'Maximum number of hits; default 5.',
+      },
+    ],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`[1] server/skills/belfry-app/SKILL.md — Sign in with a belfry address (score 4.812)
+…code_challenge=<S256 of verifier>&code_challenge_method=S256[&prompt=none]… PKCE S256 is mandatory (challenge >= 43 chars; no "plain")…
+
+[2] server/docs/requirements/sign-in.md — PKCE (score 3.947)
+…code_verifier = base64url(48 random bytes) (64 chars, within RFC 7636's 43-128)…`),
     detail: ['Index is cached per process; restart the MCP server after re-indexing.'],
   },
   {
@@ -298,6 +420,37 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Exact files to touch, step-by-step checklist and test commands for a common OpenBelfry task.',
+    params: [
+      {
+        name: 'task',
+        type: '"add-onboarding-endpoint" | "add-chat-tab" | "integrate-belfry-signin" | "export-csv"',
+        required: 'Yes',
+        description: 'Recipe task id; unknown values return an error.',
+      },
+    ],
+    responseLabel: 'Example response — MCP TextToolResult JSON (text excerpt)',
+    responseLang: 'json',
+    response: mcpText(`# Integrate Sign in with Belfry (OAuth 2.0 + PKCE S256)
+task: integrate-belfry-signin
+Send the user to belfry.<domain>/connect/authorize (or apps.<domain>/api/oauth/authorize), exchange the code at /connect/token or /api/oauth/token, and use the returned bunker_url/NIP-46 session. Only admin-approved apps get a session.
+
+## Files to touch
+- server/skills/belfry-app/SKILL.md (canonical app integration guide)
+- server/services/onboarding/belfry_onboarding/connect.py (authorize/token/revoke/logout, PKCE S256, app approval)
+- server/services/onboarding/belfry_onboarding/appsignin.py (apps.<domain>/api/oauth/* + /api/nostr Bearer grant endpoints)
+- server/services/onboarding/belfry_onboarding/discovery.py (sign_in.connect and sign_in.sessions in belfry.json)
+- server/services/onboarding/belfry_onboarding/apps.py (approved apps by address; events 8550-8552)
+…
+
+## Checklist
+1. Discover the belfry: GET https://<domain>/.well-known/belfry.json…
+2. Get the app approved by a belfry admin…
+3. Generate PKCE: code_verifier = base64url(48 random bytes)…
+
+## Test commands
+- \`cd chat && npm run typecheck\`
+- \`cd server/services/onboarding && pytest tests/test_connect.py tests/test_discovery.py\`
+- \`cd server/services/onboarding && pytest tests/test_appsignin.py  # if present in your checkout\``),
     detail: [
       'Returns title, summary, files to touch, numbered checklist, and test commands.',
     ],
@@ -313,6 +466,38 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Check whether this MCP server already has a valid Belfry session. When authenticated, returns {authenticated: true, domain, pubkey, npub, mode, expiresAt}. Otherwise returns structured, non-blocking setup instructions with the exact openbelfry-mcp setup --belfry <domain> command and the Belfry authorize endpoint URL.',
+    params: [
+      {
+        name: 'domain',
+        type: 'string',
+        required: 'No',
+        description: 'Belfry domain (or full https:// URL) to guide setup for, e.g. "example.org".',
+      },
+      {
+        name: 'mode',
+        type: '"connect" | "oauth"',
+        required: 'No',
+        description: 'Auth mode suggested in the instructions; default "connect".',
+      },
+    ],
+    responseLabel: 'Example response — unauthenticated setup guidance (JSON text payload)',
+    responseLang: 'json',
+    response: `{
+  "authenticated": false,
+  "reason": "No local Belfry session file found.",
+  "domain": "example.org",
+  "mode": "connect",
+  "command": "openbelfry-mcp setup --belfry example.org",
+  "authorizeUrl": "https://belfry.example.org/connect/authorize",
+  "approvalUrl": "https://belfry.example.org/apps",
+  "sessionPath": "/home/user/.config/openbelfry-mcp/session.json",
+  "instructions": [
+    "Run in a terminal: openbelfry-mcp setup --belfry example.org",
+    "The setup command opens a browser. If this browser is already signed in to Belfry it completes silently (prompt=none); otherwise the browser is redirected straight to Belfry's interactive sign-in page.",
+    "Do not call authenticated tools until setup finishes; they fail closed while unauthenticated.",
+    "If this is a new app, an admin may need to approve it at https://belfry.example.org/apps."
+  ]
+}`,
     detail: [
       'Non-blocking discovery/guidance tool for agents: call it first when unauthenticated, then ask the user to run the printed setup command in a terminal.',
       'Setup guidance includes command, authorizeUrl, approvalUrl, sessionPath and instructions; it never blocks stdio.',
@@ -326,6 +511,42 @@ export const MCP_TOOLS: McpTool[] = [
     inputJson: '{}',
     behavior:
       'Authenticated Belfry member: domain, pubkey, npub, auth mode, NIP-05/profile info, membership and active pass status.',
+    params: [],
+    responseLabel: 'Example response — decoded JSON payload returned by the tool',
+    responseLang: 'json',
+    response: `{
+  "domain": "example.org",
+  "pubkey": "<64-hex member pubkey>",
+  "npub": "npub1…",
+  "mode": "connect",
+  "nip05": "xavier@example.org",
+  "email": "xavier@example.org",
+  "member": true,
+  "steward": false,
+  "active_pass": true,
+  "passes": [
+    {
+      "id": 2041,
+      "state": "active",
+      "tier": "Steward Circle",
+      "date_start": "2026-01-01",
+      "date_end": "2026-12-31",
+      "payment": "paid",
+      "tokens": 240
+    }
+  ],
+  "role": null,
+  "profile": {
+    "nip05": "xavier@example.org",
+    "pubkey": "<64-hex member pubkey>",
+    "relays": ["wss://relay.example.org"]
+  },
+  "belfry": {
+    "name": "OpenBelfry",
+    "encrypted_format": 3,
+    "session_api": "https://belfry.example.org/api/v1/session"
+  }
+}`,
     detail: [
       'Reads GET /api/v1/me (NIP-98), with POST /api/v1/whois fallback and public /.well-known/nostr.json profile lookup.',
       'Fails closed when not signed in or expired; tells the caller to run openbelfry-mcp setup --belfry <domain>.',
@@ -341,6 +562,36 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Check whether a pubkey holds an active Belfry pass. Queries /api/v1/me for self and /api/v1/whois (guardrail owners fallback) for other keys.',
+    params: [
+      {
+        name: 'pubkey',
+        type: 'string (64 hex chars)',
+        required: 'No',
+        description:
+          'Key to check; omit to check the authenticated member. Regex ^[0-9a-fA-F]{64}$.',
+      },
+    ],
+    responseLabel: 'Example response — decoded JSON payload returned by the tool',
+    responseLang: 'json',
+    response: `{
+  "domain": "example.org",
+  "pubkey": "<64-hex member pubkey>",
+  "active": true,
+  "kind": "member",
+  "role": null,
+  "source": "/api/v1/me",
+  "passes": [
+    {
+      "id": 2041,
+      "state": "active",
+      "tier": "Steward Circle",
+      "date_start": "2026-01-01",
+      "date_end": "2026-12-31",
+      "payment": "paid",
+      "tokens": 240
+    }
+  ]
+}`,
     detail: [
       'Self returns passes[] alongside active/kind/role/source "/api/v1/me".',
       'Another key: POST /api/v1/whois people map (member|agent|guest); falls back to GET /api/v1/guardrail/owners/{pubkey} when a service token is configured.',
@@ -357,6 +608,19 @@ export const MCP_TOOLS: McpTool[] = [
 }`,
     behavior:
       'Export the authenticated user’s accessible Belfry data as valid RFC 4180 CSV (header row, CRLF, quoted/escaped fields).',
+    params: [
+      {
+        name: 'dataset',
+        type: '"profile" | "passes" | "sessions" | "summary"',
+        required: 'No',
+        description: 'Dataset to export; defaults to "summary".',
+      },
+    ],
+    responseLabel: 'Example response — MCP TextToolResult JSON containing RFC 4180 CSV',
+    responseLang: 'json',
+    response: mcpText(
+      `domain,pubkey,npub,auth_mode,nip05,member,steward,active_pass,pass_count,session_count\r\nexample.org,<64-hex member pubkey>,npub1…,connect,xavier@example.org,true,false,true,1,2\r\n`,
+    ),
     detail: [
       'profile columns: domain, pubkey, npub, auth_mode, nip05, email, member, steward, active_pass, pass_count.',
       'passes columns: id, state, tier, date_start, date_end, payment, tokens.',

@@ -40,3 +40,19 @@ Built a static-exportable Vite + React + TypeScript documentation site for OpenB
 
 - Initialized repository on branch `main` with local `user.name` "Samer Gassouma" and `user.email` "samer.samm12@gmail.com".
 - Committed source and deployment files only; `node_modules/` and `dist/` are ignored.
+
+## Milestone — Documentation Site Upgrade (2026-12-21)
+
+1. **Walkthrough videos**
+   - Added 3 H.264 MP4 walkthrough videos in `public/videos/`: `01-belfry-signin-csv-export.mp4` (52.5s), `02-openbelfry-contributor-skill-mcp.mp4` (48.9s), and `03-openbelfry-mcp-setup-and-tools.mp4` (44.0s).
+   - Added reusable `<VideoWalkthrough />` player with interactive chapter timestamps and direct download links across Overview, Sign in with Belfry, Contributing & SKILL.md, and MCP Server & Agent Setup.
+
+2. **Technical documentation**
+   - Deepened content across all 7 sections: TypeScript PKCE S256, NIP-46 BunkerSigner + NIP-98, headless `/api/v1/session` & NIP-17 DM, `prompt=none` 403 / admin approval / fixed port 43123 troubleshooting, RFC 4180 CSV/JSON export, complete monorepo service/port table, Format 3 E2EE, feature recipes, `SKILL.md`/`AGENTS.md` Cursor & Claude Code install paths, tabbed MCP configs + all 10 tool cards with example JSON, and a filterable 48-endpoint API reference with cURL examples.
+
+3. **Navigation & delivery**
+   - Added sticky right-hand "On this page" TOC (`<OnThisPage />`) with scroll spy.
+   - Updated `nginx.conf` for `/videos/*.mp4` delivery (`sendfile`, `video/mp4` MIME, `Accept-Ranges`).
+
+4. **Verification**
+   - Verified `npm run typecheck`, `npm run build`, and HTTP 200 smoke test across `/`, assets, fonts, and all 3 `/videos/*.mp4` files.

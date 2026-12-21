@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
+import { VideoWalkthrough } from '../components/VideoWalkthrough';
 import {
   FEATURE_RECIPES,
   MCP_ALL_CLIENTS,
@@ -21,8 +23,110 @@ import {
   MCP_SETUP_SYNTAX,
   MCP_TOOLS,
 } from '../data/mcp';
+import { videoBySection } from '../data/videos';
+
+const MCP_INSTALL_WALKTHROUGH = `# 1. Install, rebuild the context index and compile the CLI (Node >= 20)
+cd openbelfry-mcp
+npm install
+npm run index          # rebuilds data/index.json from /home/ivan/openbelfry (or --repos-dir)
+npm run build          # compiles src/ -> dist/, entry point dist/cli.js
+
+# 2. Expose the package.json bin name, or call dist/cli.js directly
+npm link               # provides the "openbelfry-mcp" command
+# or: alias openbelfry-mcp="node $(pwd)/dist/cli.js"
+
+# 3. Browser sign-in on fixed callback port 43123 + print client configs
+openbelfry-mcp setup --belfry valleyofthecommons.com
+
+# Same command with the built entry, if you did not npm link:
+node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js setup --belfry valleyofthecommons.com
+
+# Useful variants
+openbelfry-mcp setup --belfry valleyofthecommons.com --client claude --write-config
+openbelfry-mcp setup --belfry valleyofthecommons.com --client all --write-config --silent
+openbelfry-mcp setup --belfry valleyofthecommons.com --port 43123 --no-browser
+openbelfry-mcp setup --belfry valleyofthecommons.com --client none`;
+
+const MCP_FAIL_CLOSED_EXAMPLE = `{
+  "content": [
+    {
+      "type": "text",
+      "text": "Unauthorized: Not signed in to Belfry. Run: openbelfry-mcp setup --belfry <domain>"
+    }
+  ],
+  "isError": true
+}`;
+
+const MCP_REMOTE_CADDY = `# 1. Run the Streamable HTTP transport on the belfry host (binds 127.0.0.1 only)
+node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js --http --port 3456
+# MCP endpoint: http://127.0.0.1:3456/mcp   (POST / GET / DELETE; stateless per request)
+
+# 2. Sign in on that host first so the local session file exists:
+openbelfry-mcp setup --belfry valleyofthecommons.com --client none
+
+# 3. server/infra/proxy/Caddyfile — first-party Remote MCP behind Caddy TLS
+mcp.{$BELFRY_DOMAIN} {
+    import security
+    # The HTTP transport has no built-in auth and uses the host's session.json.
+    # Restrict it to the admin network (or put an authenticating proxy in front);
+    # never expose /mcp anonymously on the public internet.
+    import admin_only /mcp / /
+    reverse_proxy 127.0.0.1:3456 {
+        header_up X-Forwarded-For {client_ip}
+    }
+}`;
+
+function ClientConfigTabs() {
+  const [activeId, setActiveId] = useState<string>('claude');
+  const active = MCP_CLIENTS.find((client) => client.id === activeId) ?? MCP_CLIENTS[0];
+  return (
+    <div className="client-tabs">
+      <div className="client-tab-list" role="tablist" aria-label="MCP client configuration">
+        {MCP_CLIENTS.map((client) => (
+          <button
+            key={client.id}
+            type="button"
+            role="tab"
+            id={`client-tab-${client.id}`}
+            aria-selected={client.id === activeId}
+            aria-controls={`client-panel-${client.id}`}
+            className={`client-tab${client.id === activeId ? ' is-active' : ''}`}
+            onClick={() => setActiveId(client.id)}
+          >
+            {client.name}
+          </button>
+        ))}
+      </div>
+      <div
+        className="client-tab-panel"
+        role="tabpanel"
+        id={`client-panel-${active.id}`}
+        aria-labelledby={`client-tab-${active.id}`}
+      >
+        <div className="client-tab-panel-head">
+          <h4>{active.name} configuration</h4>
+          <span className="client-tab-path">
+            <span>config file</span>
+            <code>{active.configPath}</code>
+          </span>
+        </div>
+        <CodeBlock code={active.setupCommand} lang="bash" title="Generate or write config" />
+        {active.manualCommand && (
+          <CodeBlock code={active.manualCommand} lang="bash" title="Or add via CLI" />
+        )}
+        <CodeBlock
+          code={active.snippet}
+          lang={active.id === 'codex' ? 'toml' : 'json'}
+          title={active.snippetLabel}
+        />
+        <p className="client-tab-note">{active.note}</p>
+      </div>
+    </div>
+  );
+}
 
 export function McpAgents() {
+  const video = videoBySection('mcp-agents');
   return (
     <div className="section">
       <PageHeader
@@ -45,6 +149,16 @@ export function McpAgents() {
             <Pill tone="orange">Fail-closed auth tools</Pill>
           </>
         }
+      />
+
+      <VideoWalkthrough
+        title={video.title}
+        subtitle={video.subtitle}
+        duration={video.duration}
+        src={video.src}
+        chapters={video.chapters}
+        sectionHref="#mcp-setup"
+        sectionLabel="Setup walkthrough & flags"
       />
 
       <h2 id="mcp-overview">What is openbelfry-mcp?</h2>
@@ -86,15 +200,21 @@ export function McpAgents() {
         </div>
       </div>
 
-      <h3>Install, build and run</h3>
+      <h3 id="mcp-install">Install, build and run</h3>
       <CodeBlock code={MCP_BUILD} lang="bash" title="Install & build" />
       <p>
         <code>npm install</code> installs <code>@modelcontextprotocol/sdk</code>, <code>zod</code>,{' '}
         <code>tsx</code>, <code>vitest</code> and friends. <code>npm run index</code> rebuilds{' '}
         <code>data/index.json</code> from the OpenBelfry repos. <code>npm run build</code> compiles{' '}
-        <code>src/</code> to <code>dist/</code> (entry point <code>dist/cli.js</code>).
+        <code>src/</code> to <code>dist/</code> (entry point <code>dist/cli.js</code>, exposed as the{' '}
+        <code>openbelfry-mcp</code> bin by <code>package.json</code>).
       </p>
       <CodeBlock code={MCP_HTTP} lang="bash" title="Streamable HTTP transport (optional)" />
+      <CodeBlock
+        code={MCP_INSTALL_WALKTHROUGH}
+        lang="bash"
+        title="Full install → setup walkthrough on valleyofthecommons.com"
+      />
 
       <h2 id="mcp-setup">One-command setup: browser sign-in + MCP config</h2>
       <CodeBlock code={MCP_SETUP_ONELINER} lang="bash" title="One command" />
@@ -121,7 +241,7 @@ export function McpAgents() {
         <Pill tone="neutral">session.json (0600) + client config</Pill>
       </div>
 
-      <h3>setup syntax</h3>
+      <h3 id="mcp-setup-syntax">setup syntax</h3>
       <CodeBlock code={MCP_SETUP_SYNTAX} lang="text" title="openbelfry-mcp setup" />
       <div className="table-wrap">
         <table>
@@ -155,28 +275,10 @@ export function McpAgents() {
       <p>
         <code>setup</code> prints or writes the client config for you. Use <code>--client</code> to pick
         one, <code>all</code> (default), or <code>none</code>, and add <code>--write-config</code> to
-        write files instead of only printing snippets.
+        write files instead of only printing snippets. Switch tabs to copy the exact config for each
+        client.
       </p>
-      <div className="client-grid">
-        {MCP_CLIENTS.map((client) => (
-          <article className="client-card" key={client.id}>
-            <div className="client-head">
-              <h3>{client.name}</h3>
-              <Pill tone="lime">--client {client.id}</Pill>
-            </div>
-            <div className="client-path">
-              <span>config file</span>
-              <code>{client.configPath}</code>
-            </div>
-            <CodeBlock code={client.setupCommand} lang="bash" title="One command" />
-            {client.manualCommand && (
-              <CodeBlock code={client.manualCommand} lang="bash" title="Or add via CLI" />
-            )}
-            <CodeBlock code={client.snippet} lang={client.id === 'codex' ? 'toml' : 'json'} title={client.snippetLabel} />
-            <p className="client-note">{client.note}</p>
-          </article>
-        ))}
-      </div>
+      <ClientConfigTabs />
       <CodeBlock code={MCP_ALL_CLIENTS} lang="bash" title="All clients / print only" />
       <Callout type="info" title="Absolute entry path">
         <p>{MCP_PATH_NOTE}</p>
@@ -189,7 +291,7 @@ export function McpAgents() {
         headless flags.
       </p>
       <CodeBlock code={MCP_LOGIN_COMMANDS} lang="bash" title="Session commands" />
-      <h3>Headless flags</h3>
+      <h3 id="mcp-login-flags">Headless flags</h3>
       <ul className="check-list">
         {MCP_HEADLESS_FLAGS.map((flag) => (
           <li key={flag}>
@@ -241,7 +343,7 @@ export function McpAgents() {
             <div className="tool-head">
               <div className="tool-title-row">
                 <span className="tool-index">{String(i + 1).padStart(2, '0')}</span>
-                <h3><code>{tool.name}</code></h3>
+                <h3 id={`mcp-tool-${tool.name}`}><code>{tool.name}</code></h3>
                 <Pill tone={tool.auth === 'None' ? 'lime' : tool.auth === 'Session' ? 'orange' : 'neutral'}>
                   {tool.auth === 'None' ? 'No auth' : tool.auth === 'Session' ? 'Session · fail-closed' : 'Checks session'}
                 </Pill>
@@ -253,7 +355,44 @@ export function McpAgents() {
               <span className="tool-input-label">Input schema</span>
               <code className="cell-code">{tool.input}</code>
             </div>
+            <span className="tool-section-label">Parameters</span>
+            <div className="table-wrap compact-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Parameter</th>
+                    <th>Type</th>
+                    <th>Required</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tool.params.length === 0 ? (
+                    <tr>
+                      <td colSpan={4}>
+                        None — call with <code>{'{}'}</code>.
+                      </td>
+                    </tr>
+                  ) : (
+                    tool.params.map((param) => (
+                      <tr key={param.name}>
+                        <td><code>{param.name}</code></td>
+                        <td><code className="cell-code">{param.type}</code></td>
+                        <td>
+                          <Pill tone={param.required === 'Yes' ? 'lime' : 'neutral'}>
+                            {param.required}
+                          </Pill>
+                        </td>
+                        <td>{param.description}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
             <CodeBlock code={tool.inputJson} lang="json" title="Example arguments" />
+            <span className="tool-section-label">Example response</span>
+            <CodeBlock code={tool.response} lang={tool.responseLang} title={tool.responseLabel} />
             {tool.detail && (
               <ul className="tool-details">
                 {tool.detail.map((d) => (
@@ -265,6 +404,45 @@ export function McpAgents() {
         ))}
       </div>
 
+      <h2 id="mcp-security">Fail-closed security model</h2>
+      <p>
+        The MCP server is a local, single-user process. All Belfry credentials live in one session file
+        — never in the model context, tool schemas or logs.
+      </p>
+      <ul className="check-list">
+        <li>
+          <strong>Session file permissions:</strong>{' '}
+          <code>~/.config/openbelfry-mcp/session.json</code> is written atomically (temp file +
+          rename) with mode <code>0600</code> inside a <code>0700</code> directory. Override the path
+          with <code>OPENBELFRY_SESSION_PATH</code>. It may hold the bunker URL, OAuth tokens, or an
+          optional NIP-98 secret key (<code>--nip98-secret</code>), all local-only.
+        </li>
+        <li>
+          <strong>No secrets returned to the model:</strong> <code>connect_belfry</code> returns only
+          domain, pubkey, npub, mode and expiry when authenticated; <code>whoami</code>,{' '}
+          <code>check_pass</code> and <code>export_data_csv</code> never emit tokens, bunker URLs or
+          signing keys. CLI <code>status</code> prints credential-presence booleans; <code>setup</code>{' '}
+          prints “bunker URL saved (not printed)”.
+        </li>
+        <li>
+          <strong>Strict fail-closed gate:</strong> <code>requireSession()</code> rejects a missing
+          file, malformed JSON, an expired <code>expiresAt</code>, or a session with no usable
+          credentials. <code>whoami</code>, <code>check_pass</code> and <code>export_data_csv</code>{' '}
+          return <code>isError: true</code> with the exact setup command and never make an
+          unauthenticated HTTP request.
+        </li>
+        <li>
+          <strong>Data minimization:</strong> context tools read only the local deterministic{' '}
+          <code>data/index.json</code> (603 doc chunks, 48 endpoints, 5 repo maps, 4 recipes, 21
+          subdomains); <code>export_data_csv</code> emits only authenticated <code>/api/v1/me</code>{' '}
+          and <code>/api/v1/me/sessions</code> fields with no secrets.
+        </li>
+      </ul>
+      <CodeBlock
+        code={MCP_FAIL_CLOSED_EXAMPLE}
+        lang="json"
+        title="Fail-closed tool result when no valid session exists"
+      />
       <Callout type="danger" title="Fail-closed by design">
         <p>
           <code>whoami</code>, <code>check_pass</code> and <code>export_data_csv</code> are strictly
@@ -275,6 +453,48 @@ export function McpAgents() {
           the printed setup command in a terminal.
         </p>
       </Callout>
+
+      <h2 id="mcp-remote">Deploy as a first-party Belfry Remote MCP behind Caddy</h2>
+      <p>
+        For a community-hosted Remote MCP endpoint, run the optional Streamable HTTP transport on port{' '}
+        <strong>3456</strong> and put it behind the belfry’s Caddy at <code>mcp.&lt;domain&gt;</code>.
+        The transport is stateless: every request gets a fresh <code>McpServer</code> and transport, and
+        accepts <code>POST</code>, <code>GET</code> and <code>DELETE</code> at{' '}
+        <code>/mcp</code> (or <code>/</code>); other paths return a JSON 404 and other methods a JSON
+        405.
+      </p>
+      <CodeBlock
+        code={MCP_REMOTE_CADDY}
+        lang="caddyfile"
+        title="mcp.<domain> — Streamable HTTP on 127.0.0.1:3456 behind Caddy"
+      />
+      <Callout type="warn" title="Authenticate before you expose /mcp">
+        <p>
+          <code>startHttpServer</code> binds <code>127.0.0.1</code> and has no built-in authentication;
+          authenticated tools act with the host’s session file. Keep <code>mcp.&lt;domain&gt;</code>{' '}
+          restricted with <code>import admin_only</code> (admin network), an authenticating reverse
+          proxy, or both — never publish an anonymous <code>/mcp</code>. Run the process on the belfry
+          host so Caddy can reach loopback, sign in once with{' '}
+          <code>openbelfry-mcp setup --belfry &lt;domain&gt; --client none</code>, and restart the
+          process after re-indexing or re-signing in.
+        </p>
+      </Callout>
+      <ul className="check-list">
+        <li>
+          Point DNS <code>mcp.&lt;domain&gt;</code> at the belfry host; <code>import security</code>{' '}
+          gives TLS, HSTS, nosniff, Referrer-Policy and X-Frame-Options through the existing Caddy
+          snippet.
+        </li>
+        <li>
+          Clients connect to <code>https://mcp.&lt;domain&gt;/mcp</code> with Streamable HTTP; the
+          stdio transport remains the default for local Claude Code, Cursor, Codex and OpenCode configs.
+        </li>
+        <li>
+          Set <code>OPENBELFRY_SESSION_PATH</code> if the long-running MCP service should use a dedicated
+          session file; <code>OPENBELFRY_INDEX_PATH</code> and <code>OPENBELFRY_REPOS_DIR</code> override
+          the context index location and re-index source.
+        </li>
+      </ul>
 
       <h2 id="mcp-recipes">Feature recipes exposed to agents</h2>
       <p>
@@ -307,7 +527,7 @@ export function McpAgents() {
         index per process.
       </p>
       <CodeBlock code={MCP_INDEX_REFRESH} lang="bash" title="Re-index" />
-      <h3>Environment overrides</h3>
+      <h3 id="mcp-index-env">Environment overrides</h3>
       <ul className="check-list">
         {MCP_ENV_OVERRIDES.map((item) => (
           <li key={item}>

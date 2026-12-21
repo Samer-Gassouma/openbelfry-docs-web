@@ -128,7 +128,8 @@ export function SearchModal({ open, entries, onClose, onSelect }: SearchModalPro
             <div className="search-empty">
               <p>No matches for “{trimmed}”.</p>
               <p className="search-empty-hint">
-                Try “PKCE”, “bunker”, “export”, “MCP”, “8570”, “/connect/token” or “subdomains”.
+                Try “video”, “PKCE”, “bunker”, “export”, “MCP”, “43123”, “Format 3”, “Caddy”
+                or “/connect/token”.
               </p>
             </div>
           ) : (

@@ -1,3 +1,5 @@
+import { ENDPOINT_EXAMPLES, type EndpointAuthType } from './endpointExamples';
+
 export interface EndpointInfo {
   method: string;
   path: string;
@@ -6,9 +8,15 @@ export interface EndpointInfo {
   auth: string;
   purpose: string;
   source: string;
+  authType: EndpointAuthType;
+  curl: string;
+  response: string;
+  responseLang: string;
 }
 
-export const VERIFIED_ENDPOINTS: EndpointInfo[] = [
+type RawEndpoint = Omit<EndpointInfo, 'authType' | 'curl' | 'response' | 'responseLang'>;
+
+const RAW_ENDPOINTS: RawEndpoint[] = [
   {
     method: 'GET',
     path: '/.well-known/belfry.json',
@@ -477,6 +485,19 @@ export const VERIFIED_ENDPOINTS: EndpointInfo[] = [
     source: 'server/services/signer/src/api.rs',
   },
 ];
+
+export const VERIFIED_ENDPOINTS: EndpointInfo[] = RAW_ENDPOINTS.map((endpoint) => {
+  const key = `${endpoint.method} ${endpoint.path}`;
+  const example = ENDPOINT_EXAMPLES[key];
+  if (!example) throw new Error(`Missing example data for endpoint: ${key}`);
+  return {
+    ...endpoint,
+    authType: example.authType,
+    curl: example.curl,
+    response: example.response,
+    responseLang: example.responseLang ?? 'json',
+  };
+});
 
 export const WELL_KNOWN_FIELDS = [
   { field: 'belfry', value: '1', detail: 'Document version.' },

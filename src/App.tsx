@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandMark } from './components/BrandMark';
+import { OnThisPage } from './components/OnThisPage';
 import { SearchModal } from './components/SearchModal';
 import { isSectionId, NAV_SECTIONS, type SectionId } from './data/nav';
 import { buildSearchIndex, type SearchEntry } from './data/search';
@@ -113,6 +114,24 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const link = target?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+      if (!link) return;
+      const raw = (link.getAttribute('href') ?? '').slice(1);
+      if (!raw || isSectionId(raw)) return;
+      const el = document.getElementById(raw);
+      if (!el) return;
+      event.preventDefault();
+      const offset = window.innerWidth <= 960 ? 78 : 24;
+      const rect = el.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - offset), behavior: 'smooth' });
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
 
   const handleSearchSelect = useCallback((entry: SearchEntry) => {
     setSearchOpen(false);
@@ -302,6 +321,8 @@ export function App() {
           </footer>
         </main>
       </div>
+
+      <OnThisPage section={section} />
 
       <SearchModal
         open={searchOpen}
