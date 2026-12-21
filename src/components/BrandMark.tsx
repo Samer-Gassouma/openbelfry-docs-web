@@ -3,7 +3,7 @@ interface BrandMarkProps {
   title?: string;
 }
 
-/** Belfry's Arms shield mark, adapted for the dark forest-green theme. */
+/** Belfry's Arms shield mark, rendered with theme-aware currentColor. */
 export function BrandMark({ size = 28, title = 'OpenBelfry' }: BrandMarkProps) {
   return (
     <svg
@@ -16,15 +16,18 @@ export function BrandMark({ size = 28, title = 'OpenBelfry' }: BrandMarkProps) {
       className="brand-mark"
     >
       <path
-        fill="#f3f6f1"
+        fill="currentColor"
         d="M8 6a2 2 0 0 1 2-2h44a2 2 0 0 1 2 2v24c0 17-11 29-24 35C19 59 8 47 8 30Z"
       />
-      <path fill="#1a231d" d="M22 43V24h-2v-6h4v3h3v-3h4v3h2v-3h4v3h3v-3h4v6h-2v19Z" />
-      <path fill="#f3f6f1" d="M29 43v-5a3 3 0 0 1 6 0v5Z" />
+      <path
+        fill="var(--bg)"
+        d="M22 43V24h-2v-6h4v3h3v-3h4v3h2v-3h4v3h3v-3h4v6h-2v19Z"
+      />
+      <path fill="currentColor" d="M29 43v-5a3 3 0 0 1 6 0v5Z" />
       <path
         d="M16 49q4-2.5 8 0t8 0t8 0t8 0"
         fill="none"
-        stroke="#1a231d"
+        stroke="var(--bg)"
         strokeWidth="2.2"
         strokeLinecap="round"
       />

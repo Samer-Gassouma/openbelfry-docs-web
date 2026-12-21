@@ -1,16 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#1a231d" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#09090b" />
     <meta
       name="description"
-      content="OpenBelfry documentation: architecture, Sign in with Belfry, Next.js starter and data export, MCP server and agent setup, contributor guides, and API reference."
+      content="OpenBelfry documentation: architecture, Sign in with Belfry, NIP-46, Next.js starter and data export, MCP server and agent setup, contributor guides, and API reference."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>OpenBelfry Docs</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('openbelfry-theme');
+          var theme = saved === 'light' || saved === 'dark' ? saved : 'dark';
+          document.documentElement.setAttribute('data-theme', theme);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#09090b');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

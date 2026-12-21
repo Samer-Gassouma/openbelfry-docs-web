@@ -13,6 +13,22 @@ export interface SearchEntry {
 
 const NEW_ENTRIES: SearchEntry[] = [
   {
+    section: 'run-locally',
+    anchor: 'run-locally-quickstart',
+    title: 'Run Locally (Docker & Podman)',
+    subtitle: 'Docker and Podman tabs with placeholder build/run commands',
+    kind: 'Guide',
+    text: 'Run OpenBelfry locally with Docker Compose or Podman. Placeholder commands marked as unverified: docker compose up -d --build, podman compose up -d --build, docker compose logs -f, docker compose down. Verified commands and ports are coming soon.',
+  },
+  {
+    section: 'nip46',
+    anchor: 'sign-in-nip46',
+    title: 'NIP-46 & Bunker Protocol',
+    subtitle: 'bunker:// URL, BunkerSigner, signer methods, NIP-98 signing without a private key',
+    kind: 'Guide',
+    text: 'NIP-46 bunker remote signing over wss://bunker.<domain>. bunker://<connection pubkey>?relay=...&secret=...; fresh client key; BunkerSigner from nostr-tools/nip46; methods connect get_public_key sign_event nip44_encrypt nip44_decrypt nip04_encrypt nip04_decrypt ping get_relays switch_relays derive_secret; NIP-98 kind 27235.',
+  },
+  {
     section: 'overview',
     anchor: 'overview-videos',
     title: 'Video Walkthroughs',
@@ -53,7 +69,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'GET /connect/authorize query parameters: client_id, redirect_uri exact, state, code_challenge >=43 chars, code_challenge_method=S256, optional prompt=none. POST /connect/token JSON grant_type=authorization_code code client_id redirect_uri code_verifier client_pubkey optional. Response bunker_url token_type bunker pubkey npub. Errors invalid_grant app_not_approved own_key key_taken invalid_request.',
   },
   {
-    section: 'sign-in',
+    section: 'nip46',
     anchor: 'sign-in-nip46',
     title: 'BunkerSigner (nostr-tools) + NIP-98 signing without a private key',
     subtitle: 'parseBunkerInput, new BunkerSigner, signEvent kind 27235, Authorization Nostr header',
@@ -101,7 +117,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'openbelfry-mcp setup/login defaults its callback server to fixed port 43123 so redirect_uri http://127.0.0.1:43123/callback is approved once at https://belfry.<domain>/apps and reused every run. If port 43123 is busy (EADDRINUSE) it falls back to an ephemeral port logged to stderr that needs its own approval; --port <n> or --port 0 configures it.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-env-local',
     title: 'Full .env.local example',
     subtitle: 'NEXT_PUBLIC_BELFRY_DOMAIN, NEXT_PUBLIC_APP_URL, BELFRY_CLIENT_ID, SESSION_SECRET, demo mode',
@@ -109,7 +125,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'Complete .env.local example for local development and production notes: NEXT_PUBLIC_BELFRY_DOMAIN=valleyofthecommons.com, NEXT_PUBLIC_APP_URL=http://localhost:3000, BELFRY_CLIENT_ID=openbelfry-nextjs-starter, BELFRY_API_URL=, SESSION_SECRET from openssl rand -hex 32, NEXT_PUBLIC_BELFRY_DEMO_MODE=true; production HTTPS origin and demo false.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-pkce-code',
     title: 'Starter PKCE / authorize / token exchange TypeScript (Node crypto)',
     subtitle: 'generateCodeVerifier 43 chars, createHash S256, buildAuthorizeUrl, exchangeAuthorizationCode',
@@ -117,7 +133,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'Next.js starter src/lib/belfry-auth.ts core functions using node:crypto randomBytes 32 base64url code_verifier, createHash sha256 ascii base64url code_challenge, randomBytes 24 state, buildAuthorizeUrl URLSearchParams, exchangeAuthorizationCode POST fetch JSON grant_type authorization_code.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-login-code',
     title: 'App Router handler GET /api/auth/login (full code)',
     subtitle: 'Discovery, PKCE, sealed belfry_oauth_tx cookie, redirect to /connect/authorize',
@@ -125,7 +141,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'Full Next.js App Router route handler src/app/api/auth/login/route.ts: getBelfryDomain getCallbackUrl getClientId isSecureAppUrl, discoverBelfry, generateState codeVerifier codeChallenge, buildAuthorizeUrl, sealOAuthTransaction cookie belfry_oauth_tx oauthTransactionCookieOptions, 302 redirect, Cache-Control no-store, failureRedirect config_error.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-callback-code',
     title: 'App Router handler GET /api/auth/callback (full code)',
     subtitle: 'State check, token exchange, signed belfry_session cookie, /dashboard redirect',
@@ -133,7 +149,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'Full Next.js route handler src/app/api/auth/callback/route.ts: sanitizeErrorCode, unsealOAuthTransaction, safeEqualString state, discoverBelfry, exchangeAuthorizationCode, sealSession with compactDiscovery, clear transaction cookie, set belfry_session cookie, 303 redirect /dashboard, error redirects missing_transaction invalid_request invalid_state token_exchange_failed config_error.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-export-code',
     title: 'App Router handler GET /api/belfry/export with optional /api/export alias',
     subtitle: 'format csv|json, dataset passes|profile|all, fields, attachment headers',
@@ -141,7 +157,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     text: 'Full Next.js exporter route src/app/api/belfry/export/route.ts and optional alias src/app/api/export/route.ts re-export. getActiveSession, 401 unauthenticated, invalid_format invalid_dataset invalid_fields, flattenSessionForExport pickExportFields resolveSelectedFields buildExportFilename toCsv toJson, Content-Type text/csv or application/json, Content-Disposition attachment, Cache-Control no-store X-Content-Type-Options nosniff.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-export-lib-code',
     title: 'RFC 4180 CSV + JSON export implementation code',
     subtitle: 'escapeCsvCell, toCsv CRLF, toJson, buildExportFilename, flattenSessionForExport',
@@ -240,17 +256,17 @@ const NEW_ENTRIES: SearchEntry[] = [
     section: 'mcp-agents',
     anchor: 'mcp-install',
     title: 'Full install and setup walkthrough for valleyofthecommons.com',
-    subtitle: 'npm install, npm run index, npm run build, npm link, openbelfry-mcp setup --belfry valleyofthecommons.com',
+    subtitle: 'npm install, npm run index, npm run build, npm link, openbelfry-mcp setup',
     kind: 'Guide',
-    text: 'Install and build openbelfry-mcp: cd openbelfry-mcp, npm install, npm run index rebuilds data/index.json, npm run build compiles dist/cli.js, npm link exposes openbelfry-mcp bin. Run openbelfry-mcp setup --belfry valleyofthecommons.com with fixed callback port 43123; variants --client claude --write-config, --client all --write-config --silent, --port 43123 --no-browser, --client none. Or node dist/cli.js setup --belfry valleyofthecommons.com.',
+    text: 'Install and build openbelfry-mcp: cd openbelfry-mcp, npm install, npm run index rebuilds data/index.json, npm run build compiles dist/cli.js, npm link exposes openbelfry-mcp bin. Run openbelfry-mcp setup with fixed callback port 43123; variants --client claude --write-config, --client all --write-config --silent, --port 43123 --no-browser, --client none. Or node dist/cli.js setup (zero-flag default).',
   },
   {
     section: 'mcp-agents',
     anchor: 'mcp-clients',
-    title: 'Tabbed MCP client configuration: Claude Code, Cursor, Codex, OpenCode',
-    subtitle: 'Copyable .mcp.json, .cursor/mcp.json, ~/.codex/config.toml, opencode.json tabs',
+    title: 'Tabbed MCP client configuration: Claude Code, Codex, Cursor, VS Code',
+    subtitle: 'Copyable .mcp.json, ~/.codex/config.toml, .cursor/mcp.json, .vscode/mcp.json tabs',
     kind: 'Guide',
-    text: 'Interactive tabbed copyable client configs: Claude Code .mcp.json mcpServers openbelfry command node args dist/cli.js and claude mcp add openbelfry; Cursor .cursor/mcp.json; Codex ~/.codex/config.toml [mcp_servers.openbelfry] command node args; OpenCode opencode.json mcp openbelfry type local command array enabled true. Use --client and --write-config.',
+    text: 'Interactive tabbed copyable client configs: Claude Code .mcp.json mcpServers openbelfry command node args dist/cli.js and claude mcp add openbelfry; Cursor .cursor/mcp.json; Codex ~/.codex/config.toml [mcp_servers.openbelfry] command node args; VS Code .vscode/mcp.json servers openbelfry type stdio command node args path. Use --client and --write-config.',
   },
   {
     section: 'mcp-agents',
@@ -258,7 +274,7 @@ const NEW_ENTRIES: SearchEntry[] = [
     title: 'Fail-closed security model: 0600 session file, no secrets in model context',
     subtitle: 'requireSession, AuthError, isError true, atomic 0600/0700 session.json, status presence booleans',
     kind: 'Concept',
-    text: 'Fail-closed security model: session file ~/.config/openbelfry-mcp/session.json mode 0600 inside 0700 dir written atomically via temp+rename; OPENBELFRY_SESSION_PATH override. No secrets returned to model context: connect_belfry returns domain/pubkey/npub/mode/expiresAt only; whoami check_pass export_data_csv never emit tokens bunker URL signing keys; status prints credential presence booleans; setup prints bunker URL saved not printed. requireSession rejects missing malformed expired or empty credentials; unauthorized result has isError true with openbelfry-mcp setup --belfry <domain>.',
+    text: 'Fail-closed security model: session file ~/.config/openbelfry-mcp/session.json mode 0600 inside 0700 dir written atomically via temp+rename; OPENBELFRY_SESSION_PATH override. No secrets returned to model context: connect_belfry returns domain/pubkey/npub/mode/expiresAt only; whoami check_pass export_data_csv never emit tokens bunker URL signing keys; status prints credential presence booleans; setup prints bunker URL saved not printed. requireSession rejects missing malformed expired or empty credentials; unauthorized result has isError true with openbelfry-mcp setup.',
   },
   {
     section: 'mcp-agents',
@@ -384,7 +400,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'A belfry opens sessions only for apps its admins approved. An app is known by its address: the return address of its sign-in (redirect_uri without query or fragment) or the app address given over DM/HTTPS. Localhost callbacks are allowed (http only on localhost and 127.0.0.1); other apps must use https; private IPs and arbitrary schemes are not accepted. Until approved a member who signs in sends the admins a request (Nostr kind 8550 with tags r app address, client name, p belfry key); approval kind 8551; withdrawal kind 8552; visible at belfry.<domain>/monitor; admins approve at belfry.<domain>/apps. Unapproved apps get no redirect, not even an error: the belfry shows a 403 page. An approval covers that exact app URI; approving localhost does not approve production.',
   },
   {
-    section: 'sign-in',
+    section: 'nip46',
     anchor: 'sign-in-nip46',
     title: 'NIP-46 bunker:// remote signing',
     subtitle: 'wss://bunker.<domain>, BunkerSigner, methods, binding and expiry',
@@ -408,7 +424,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'Never ask for or handle the person’s own key or a password. One session key per device and sign-in; do not reuse across people. Members-only relays and Blossom accept events signed by the person’s key through the session, not by the session key itself. Store the bunker URL with the session key; sign out forgets both, and the person can end the session from their account. Web sign-out: GET https://belfry.<domain>/connect/logout?return_to=<your page>; POST /connect/revoke or /api/oauth/revoke {token}. NIP-98 rules: kind 27235, Authorization Nostr base64 JSON, tags u method payload, created_at within 60s, single-use id, no cookies.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-start',
     title: 'Next.js Starter & Data Export',
     subtitle: 'Next.js 15 App Router starter, signed cookie session, CSV/JSON export',
@@ -416,7 +432,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'openbelfry-nextjs-starter: clean production-quality Next.js 15 App Router TypeScript starter for Sign in with Belfry and one-click CSV/JSON data export. Implements OAuth 2.0 Authorization Code + PKCE S256, keeps session in signed HttpOnly cookie, developer dashboard, downloads passes, profile, or flat table. No UI framework, no auth SDK, no client-side Belfry API calls. Three runtime dependencies next react react-dom. 84 automated tests. Node.js 20.9+, npm. Quick start clone repository, cp .env.example .env.local, openssl rand -hex 32 for SESSION_SECRET, npm install, npm run dev, open http://localhost:3000. Try Demo Session or Sign in with Belfry.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-env',
     title: 'Environment variables',
     subtitle: 'NEXT_PUBLIC_BELFRY_DOMAIN, NEXT_PUBLIC_APP_URL, BELFRY_CLIENT_ID, BELFRY_API_URL, SESSION_SECRET, NEXT_PUBLIC_BELFRY_DEMO_MODE',
@@ -424,7 +440,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'Env vars: NEXT_PUBLIC_BELFRY_DOMAIN default valleyofthecommons.com required, used for https://<domain>/.well-known/belfry.json discovery and fallback endpoints. NEXT_PUBLIC_APP_URL default http://localhost:3000 required, must match redirect_uri <origin>/api/auth/callback, no trailing slash. BELFRY_CLIENT_ID default openbelfry-nextjs-starter required. BELFRY_API_URL optional overrides api.base from discovery. SESSION_SECRET required HMAC-SHA256 key, openssl rand -hex 32, production rejects missing placeholder or shorter than 32 chars. NEXT_PUBLIC_BELFRY_DEMO_MODE default true enables Try Demo Session and POST /api/auth/demo. Secure cookie when app URL is https. Pick one local origin localhost vs 127.0.0.1.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-flow',
     title: 'How Sign in with Belfry works in the starter',
     subtitle: 'Discovery, authorize redirect, callback and token exchange, signed session cookie, sign out',
@@ -432,7 +448,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'Starter sign-in: discoverBelfry(domain) GET https://<domain>/.well-known/belfry.json Accept application/json; falls back to https://belfry.<domain>/connect/{authorize,token,logout} and /api/v1. /api/auth/login generates 43-char PKCE code_verifier, S256 challenge, random state, seals {state, codeVerifier, redirectUri, domain} in belfry_oauth_tx cookie 10-minute TTL SameSite=Lax, redirects to /connect/authorize. Callback GET /api/auth/callback?code&state rejects errors missing/expired cookies state mismatch, exchanges at POST /connect/token with grant_type authorization_code code client_id redirect_uri code_verifier, receives bunker_url token_type bunker pubkey npub, seals belfry_session cookie v1.<base64url(JSON payload)>.<HMAC-SHA256> with 8-hour TTL, HttpOnly SameSite=Lax Path=/ Secure on HTTPS, redirects 303 to /dashboard. Token errors app_not_approved invalid_grant own_key key_taken map to /?error=<code>. Logout POST /api/auth/logout clears cookies returns ok and logoutUrl; GET logout redirects /?signed_out=1 or with redirect=belfry to /connect/logout?return_to=. Cookie is signed not encrypted and contains bunker_url.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-routes',
     title: 'Starter API routes',
     subtitle: '/api/auth/* and /api/belfry/me, /api/belfry/export',
@@ -440,7 +456,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'API routes: GET /api/auth/login public discovers endpoints creates PKCE and state sets belfry_oauth_tx redirects to authorize. GET /api/auth/callback validates state exchanges code sets belfry_session redirects /dashboard or /?error=. POST /api/auth/demo public when enabled creates signed demo session, 403 demo_disabled when off. POST /api/auth/logout clears cookies returns ok logoutUrl. GET /api/auth/logout redirects to /?signed_out=1 or Belfry logout. GET /api/belfry/me session returns authenticated mode user profile passes activePass passCount hasBunkerConnection discovery session, 401 unauthenticated, never returns bunker URL. GET /api/belfry/export session returns attachment download, 401 unauthenticated. All API responses Cache-Control: no-store. GET /api/v1/me returns pubkey npub member steward nip05 email passes id state tier date_start date_end payment tokens. resolveNip05(identifier) verifies name@domain via /.well-known/nostr.json?name=.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-export',
     title: 'CSV/JSON export endpoint & datasets',
     subtitle: 'format csv|json, dataset passes|profile|all, fields filter, RFC 4180',
@@ -448,7 +464,7 @@ const MANUAL_ENTRIES: SearchEntry[] = [
     text: 'Export endpoint GET /api/belfry/export?format=csv|json&dataset=passes|profile|all&fields=comma,separated,keys. format default csv values csv json; dataset default all values passes profile all; fields comma-separated column keys, unknown ignored duplicates removed order preserved, 400 invalid_fields if none valid. Response Content-Type text/csv charset=utf-8 or application/json charset=utf-8; Content-Disposition attachment filename belfry-<dataset>-<UTC timestamp>.csv|json; Cache-Control no-store X-Content-Type-Options nosniff; 400 invalid_format invalid_dataset invalid_fields; 401 unauthenticated. Datasets: all one row per pass with profile columns repeated, columns pubkey npub nip05 email auth_mode member steward name display_name about picture website pass_count pass_id pass_state pass_tier pass_date_start pass_date_end pass_payment pass_tokens pass_active; passes id state tier date_start date_end payment tokens; profile pubkey npub nip05 email auth_mode member steward name display_name about picture website pass_count active_pass. CSV RFC 4180 CRLF trailing CRLF, quotes doubled, null empty, objects arrays compact JSON, Date ISO 8601. JSON array pretty-printed 2 spaces. Bunker URL never exported.',
   },
   {
-    section: 'nextjs-starter',
+    section: 'sign-in',
     anchor: 'nextjs-deploy',
     title: 'Deploying the Next.js starter',
     subtitle: 'Vercel, Docker, production checklist, troubleshooting',
@@ -466,18 +482,18 @@ const MANUAL_ENTRIES: SearchEntry[] = [
   {
     section: 'mcp-agents',
     anchor: 'mcp-setup',
-    title: 'One-command setup: openbelfry-mcp setup --belfry <domain>',
+    title: 'One-command setup: openbelfry-mcp setup',
     subtitle: 'Discovery, fixed callback port 43123, browser sign-in, --silent, --write-config',
     kind: 'Guide',
-    text: 'One-command setup openbelfry-mcp setup --belfry example.org. Discovers /.well-known/belfry.json; starts callback server on 127.0.0.1 fixed default port 43123 http://127.0.0.1:43123/callback override --port or 0 ephemeral, falls back to ephemeral on EADDRINUSE with note to stderr; PKCE S256 and random state; redirect_uri must be approved once at https://belfry.<domain>/apps. Opens browser at normal /connect/authorize without prompt=none, reuses existing browser session known_member or shows sign-in and approval UI. Validates state strictly, exchanges code and verifier at /connect/token or /api/oauth/token, saves session 0600, serves confirmation page. --silent tries prompt=none first, on login_required 302 to interactive with fresh PKCE and state. Prints or writes config for claude cursor codex opencode all none. Flags --mode connect|oauth --client --write-config --silent --interactive --no-browser --port --timeout default 180 --client-id default openbelfry-mcp --nip05. OPENBELFRY_DOMAIN env.',
+    text: 'One-command setup openbelfry-mcp setup auto-connects to valleyofthecommons.com (--belfry <domain> optional override). Discovers /.well-known/belfry.json; starts callback server on 127.0.0.1 fixed default port 43123 http://127.0.0.1:43123/callback override --port or 0 ephemeral, falls back to ephemeral on EADDRINUSE with note to stderr; PKCE S256 and random state; redirect_uri must be approved once at https://belfry.<domain>/apps. Opens browser at normal /connect/authorize without prompt=none, reuses existing browser session known_member or shows sign-in and approval UI. Validates state strictly, exchanges code and verifier at /connect/token or /api/oauth/token, saves session 0600, serves confirmation page. --silent tries prompt=none first, on login_required 302 to interactive with fresh PKCE and state. Prints or writes config for claude codex cursor vscode all none. Flags --mode connect|oauth --client --write-config --silent --interactive --no-browser --port --timeout default 180 --client-id default openbelfry-mcp --nip05. OPENBELFRY_DOMAIN env.',
   },
   {
     section: 'mcp-agents',
     anchor: 'mcp-clients',
-    title: 'MCP client setup: Claude Code, Cursor, Codex, OpenCode',
-    subtitle: 'Copyable commands and config snippets (.mcp.json, .cursor/mcp.json, config.toml, opencode.json)',
+    title: 'MCP client setup: Claude Code, Codex, Cursor, VS Code',
+    subtitle: 'Copyable commands and config snippets (.mcp.json, config.toml, .cursor/mcp.json, .vscode/mcp.json)',
     kind: 'Guide',
-    text: 'Claude Code: claude mcp add openbelfry -- node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js, or .mcp.json mcpServers.openbelfry command node args path. Cursor: .cursor/mcp.json mcpServers.openbelfry. Codex: ~/.codex/config.toml [mcp_servers.openbelfry] command node args. OpenCode: opencode.json mcp.openbelfry type local command array enabled true. setup --client <name> --write-config writes Claude .mcp.json, Cursor .cursor/mcp.json, Codex ~/.codex/config.toml, OpenCode opencode.json. --client all is default, --client none prints nothing.',
+    text: 'Claude Code: claude mcp add openbelfry -- node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js, or .mcp.json mcpServers.openbelfry command node args path. Claude Code: .mcp.json mcpServers.openbelfry command node args path. Codex: ~/.codex/config.toml [mcp_servers.openbelfry] command node args. Cursor: .cursor/mcp.json mcpServers.openbelfry. VS Code: .vscode/mcp.json with top-level servers.openbelfry type stdio command node args path. setup --client <name> --write-config writes .mcp.json, ~/.codex/config.toml, .cursor/mcp.json, .vscode/mcp.json. --client all is default, --client none prints nothing.',
   },
   {
     section: 'mcp-agents',

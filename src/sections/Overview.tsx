@@ -1,4 +1,3 @@
-import { BrandMark } from '../components/BrandMark';
 import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
 import { PageHeader } from '../components/PageHeader';
@@ -48,8 +47,8 @@ npm install && npm run dev`,
     href: '#mcp-agents',
     tag: 'Agents',
     title: 'Connect your agent over MCP',
-    body: 'One command signs you in through the browser on 127.0.0.1:43123 and prints or writes config for Claude Code, Cursor, Codex and OpenCode.',
-    code: `openbelfry-mcp setup --belfry example.org`,
+    body: 'One command auto-connects to valleyofthecommons.com, signs you in through the browser on 127.0.0.1:43123 and prints or writes config for Claude Code, Codex, Cursor and VS Code. Pass --belfry <domain> to override.',
+    code: `openbelfry-mcp setup`,
     lang: 'bash',
     link: 'See all 10 MCP tools',
   },
@@ -96,39 +95,13 @@ export function Overview() {
         }
         pills={
           <>
-            <Pill tone="lime">7 guides</Pill>
+            <Pill tone="lime">8 guides</Pill>
             <Pill tone="neutral">48 verified endpoints</Pill>
             <Pill tone="neutral">10 MCP tools</Pill>
             <Pill tone="orange">3 video walkthroughs</Pill>
           </>
         }
       />
-
-      <div className="hero-card">
-        <div className="hero-card-brand">
-          <BrandMark size={54} />
-          <div>
-            <div className="hero-card-title">Belfry dark forest palette</div>
-            <div className="hero-card-sub">Native docs surface · zero external font dependencies</div>
-          </div>
-        </div>
-        <div className="swatches" aria-label="Theme colors">
-          {[
-            ['#1a231d', 'bg'],
-            ['#2b3a31', 'surface'],
-            ['#33453a', 'surface-2'],
-            ['#d6ff52', 'accent'],
-            ['#f89b0e', 'orange'],
-            ['#f3f6f1', 'text'],
-          ].map(([hex, name]) => (
-            <div className="swatch" key={name}>
-              <span className="swatch-dot" style={{ background: hex }} />
-              <span className="swatch-name">{name}</span>
-              <span className="swatch-hex">{hex}</span>
-            </div>
-          ))}
-        </div>
-      </div>
 
       <div className="stat-grid">
         <div className="stat-card">

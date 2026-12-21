@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import type { VideoChapterInfo } from '../data/videos';
-import { Pill } from './Pill';
 
 interface VideoWalkthroughProps {
   title: string;
@@ -54,22 +53,7 @@ export function VideoWalkthrough({
   };
 
   return (
-    <section className={`video-walkthrough ${className}`.trim()} aria-label={`Video walkthrough: ${title}`}>
-      <div className="video-walkthrough-head">
-        <div className="video-walkthrough-heading">
-          <div className="video-walkthrough-kicker">
-            <span className="video-walkthrough-dot" aria-hidden="true" />
-            Video walkthrough
-          </div>
-          <div className="video-walkthrough-title">{title}</div>
-          <p className="video-walkthrough-subtitle">{subtitle}</p>
-        </div>
-        <div className="video-walkthrough-badges">
-          <Pill tone="lime">{duration}</Pill>
-          <Pill tone="neutral">H.264 MP4</Pill>
-        </div>
-      </div>
-
+    <figure className={`video-walkthrough ${className}`.trim()} aria-label={`Video walkthrough: ${title}`}>
       <div className="video-player-frame">
         <video
           ref={videoRef}
@@ -84,35 +68,31 @@ export function VideoWalkthrough({
           Your browser cannot play this walkthrough video. Download it instead.
         </video>
       </div>
+      <figcaption className="video-caption">
+        <span className="video-caption-title">{title}</span>
+        <span className="video-caption-meta">{duration} · {subtitle}</span>
+      </figcaption>
 
-      <div className="video-chapters" aria-label="Video chapters">
-        {chapters.map((chapter, index) => (
-          <button
-            key={`${chapter.seconds}-${chapter.label}`}
-            type="button"
-            className={`video-chapter${activeChapter === index ? ' is-active' : ''}`}
-            onClick={() => seekTo(chapter, index)}
-            aria-label={`Jump to ${formatVideoTime(chapter.seconds)} ${chapter.label}`}
-          >
-            <span className="video-chapter-time">{formatVideoTime(chapter.seconds)}</span>
-            <span className="video-chapter-label">{chapter.label}</span>
-          </button>
-        ))}
-      </div>
+      {chapters.length > 0 && (
+        <div className="video-chapters" aria-label="Video chapters">
+          {chapters.map((chapter, index) => (
+            <button
+              key={`${chapter.seconds}-${chapter.label}`}
+              type="button"
+              className={`video-chapter${activeChapter === index ? ' is-active' : ''}`}
+              onClick={() => seekTo(chapter, index)}
+              aria-label={`Jump to ${formatVideoTime(chapter.seconds)} ${chapter.label}`}
+            >
+              <span className="video-chapter-time">{formatVideoTime(chapter.seconds)}</span>
+              <span className="video-chapter-label">{chapter.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="video-walkthrough-foot">
         <a className="video-download" href={src} download>
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path
-              d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Download MP4</span>
+          Download MP4
         </a>
         {sectionHref && sectionLabel && (
           <a className="video-section-link" href={sectionHref}>
@@ -120,6 +100,6 @@ export function VideoWalkthrough({
           </a>
         )}
       </div>
-    </section>
+    </figure>
   );
 }

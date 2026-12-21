@@ -11,7 +11,9 @@ interface OnThisPageProps {
 }
 
 function cleanHeadingText(node: Element): string {
-  return (node.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const clone = node.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('.heading-anchor').forEach((a) => a.remove());
+  return (clone.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
 
 export function OnThisPage({ section }: OnThisPageProps) {
@@ -33,8 +35,9 @@ export function OnThisPage({ section }: OnThisPageProps) {
       }));
       setHeadings(next);
       if (next.length > 0) {
-        activeRef.current = next[0].id;
-        setActiveId(next[0].id);
+        const initial = next.find((h) => h.id === activeRef.current)?.id ?? next[0].id;
+        activeRef.current = initial;
+        setActiveId(initial);
       } else {
         activeRef.current = '';
         setActiveId('');
@@ -42,7 +45,6 @@ export function OnThisPage({ section }: OnThisPageProps) {
     };
 
     collect();
-    // Headings render with the section; a second pass catches any deferred content.
     const timer = window.setTimeout(collect, 80);
     return () => {
       cancelled = true;
@@ -58,7 +60,7 @@ export function OnThisPage({ section }: OnThisPageProps) {
     if (elements.length === 0) return undefined;
 
     const pickActive = () => {
-      const threshold = 132;
+      const threshold = 120;
       let candidate = elements[0].id;
       for (const el of elements) {
         if (el.getBoundingClientRect().top <= threshold) candidate = el.id;
@@ -74,13 +76,8 @@ export function OnThisPage({ section }: OnThisPageProps) {
     };
 
     const observer = new IntersectionObserver(
-      () => {
-        pickActive();
-      },
-      {
-        rootMargin: '-20% 0px -65% 0px',
-        threshold: [0, 1],
-      },
+      () => pickActive(),
+      { rootMargin: '-15% 0px -70% 0px', threshold: [0, 1] },
     );
     for (const el of elements) observer.observe(el);
     window.addEventListener('scroll', pickActive, { passive: true });
@@ -107,7 +104,7 @@ export function OnThisPage({ section }: OnThisPageProps) {
       <div className="toc-inner">
         <div className="toc-label">On this page</div>
         {headings.length === 0 ? (
-          <p className="toc-empty">No headings in this section.</p>
+          <p className="toc-empty">No headings on this page.</p>
         ) : (
           <nav className="toc-nav">
             {headings.map((heading) => (

@@ -9,14 +9,15 @@ interface CodeBlockProps {
 }
 
 export function CodeBlock({ code, lang, title, className = '', wrap = false }: CodeBlockProps) {
+  const language = lang ?? 'text';
   return (
     <div className={`code-block ${className}`.trim()}>
       <div className="code-block-head">
         <div className="code-block-meta">
           {title && <span className="code-block-title">{title}</span>}
-          {lang && <span className="code-block-lang">{lang}</span>}
+          <span className="code-block-lang">{language}</span>
         </div>
-        <CopyButton text={code} label="code" compact={!title && !lang} />
+        <CopyButton text={code} label="code" />
       </div>
       <pre className={`code-block-pre${wrap ? ' is-wrap' : ''}`}>
         <code>{code}</code>

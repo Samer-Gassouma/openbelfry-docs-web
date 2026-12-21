@@ -36,22 +36,22 @@ npm link               # provides the "openbelfry-mcp" command
 # or: alias openbelfry-mcp="node $(pwd)/dist/cli.js"
 
 # 3. Browser sign-in on fixed callback port 43123 + print client configs
-openbelfry-mcp setup --belfry valleyofthecommons.com
+openbelfry-mcp setup
 
 # Same command with the built entry, if you did not npm link:
-node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js setup --belfry valleyofthecommons.com
+node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js setup
 
 # Useful variants
-openbelfry-mcp setup --belfry valleyofthecommons.com --client claude --write-config
-openbelfry-mcp setup --belfry valleyofthecommons.com --client all --write-config --silent
-openbelfry-mcp setup --belfry valleyofthecommons.com --port 43123 --no-browser
-openbelfry-mcp setup --belfry valleyofthecommons.com --client none`;
+openbelfry-mcp setup --client claude --write-config
+openbelfry-mcp setup --client all --write-config --silent
+openbelfry-mcp setup --port 43123 --no-browser
+openbelfry-mcp setup --client none`;
 
 const MCP_FAIL_CLOSED_EXAMPLE = `{
   "content": [
     {
       "type": "text",
-      "text": "Unauthorized: Not signed in to Belfry. Run: openbelfry-mcp setup --belfry <domain>"
+      "text": "Unauthorized: Not signed in to Belfry. Run: openbelfry-mcp setup"
     }
   ],
   "isError": true
@@ -62,7 +62,7 @@ node /home/ivan/openbelfry-dev-kit/openbelfry-mcp/dist/cli.js --http --port 3456
 # MCP endpoint: http://127.0.0.1:3456/mcp   (POST / GET / DELETE; stateless per request)
 
 # 2. Sign in on that host first so the local session file exists:
-openbelfry-mcp setup --belfry valleyofthecommons.com --client none
+openbelfry-mcp setup --client none
 
 # 3. server/infra/proxy/Caddyfile — first-party Remote MCP behind Caddy TLS
 mcp.{$BELFRY_DOMAIN} {
@@ -131,7 +131,7 @@ export function McpAgents() {
     <div className="section">
       <PageHeader
         num="05"
-        kicker="MCP Server & Agent Setup"
+        kicker="MCP Server (openbelfry-mcp)"
         title="Give your agent a Belfry session in one command."
         lead={
           <>
@@ -217,6 +217,11 @@ export function McpAgents() {
       />
 
       <h2 id="mcp-setup">One-command setup: browser sign-in + MCP config</h2>
+      <p>
+        Run <code>openbelfry-mcp setup</code> with no flags: it auto-connects to{' '}
+        <code>valleyofthecommons.com</code>. Pass <code>--belfry &lt;domain&gt;</code> only when you want
+        a different belfry.
+      </p>
       <CodeBlock code={MCP_SETUP_ONELINER} lang="bash" title="One command" />
       <ol className="steps">
         {MCP_SETUP_STEPS.map((step, i) => (
@@ -271,7 +276,7 @@ export function McpAgents() {
         </p>
       </Callout>
 
-      <h2 id="mcp-clients">MCP client setup: Claude Code, Cursor, Codex, OpenCode</h2>
+      <h2 id="mcp-clients">MCP client setup: Claude Code, Codex, Cursor, VS Code</h2>
       <p>
         <code>setup</code> prints or writes the client config for you. Use <code>--client</code> to pick
         one, <code>all</code> (default), or <code>none</code>, and add <code>--write-config</code> to
@@ -286,7 +291,7 @@ export function McpAgents() {
 
       <h2 id="mcp-login">login, status, logout &amp; headless flags</h2>
       <p>
-        <code>openbelfry-mcp login --belfry &lt;domain&gt;</code> uses the exact same{' '}
+        <code>openbelfry-mcp login</code> uses the exact same{' '}
         <code>runBrowserAuthFlow</code> as <code>setup</code> without MCP config output, and also keeps
         headless flags.
       </p>
@@ -448,7 +453,7 @@ export function McpAgents() {
           <code>whoami</code>, <code>check_pass</code> and <code>export_data_csv</code> are strictly
           fail-closed: no session, an expired session, or missing credentials returns{' '}
           <code>isError: true</code> telling the caller to run{' '}
-          <code>openbelfry-mcp setup --belfry &lt;domain&gt;</code> — they never make an unauthenticated
+          <code>openbelfry-mcp setup</code> — they never make an unauthenticated
           request. Call <code>connect_belfry</code> first when unauthenticated, then ask the user to run
           the printed setup command in a terminal.
         </p>
@@ -475,7 +480,7 @@ export function McpAgents() {
           restricted with <code>import admin_only</code> (admin network), an authenticating reverse
           proxy, or both — never publish an anonymous <code>/mcp</code>. Run the process on the belfry
           host so Caddy can reach loopback, sign in once with{' '}
-          <code>openbelfry-mcp setup --belfry &lt;domain&gt; --client none</code>, and restart the
+          <code>openbelfry-mcp setup --client none</code>, and restart the
           process after re-indexing or re-signing in.
         </p>
       </Callout>
@@ -487,7 +492,7 @@ export function McpAgents() {
         </li>
         <li>
           Clients connect to <code>https://mcp.&lt;domain&gt;/mcp</code> with Streamable HTTP; the
-          stdio transport remains the default for local Claude Code, Cursor, Codex and OpenCode configs.
+          stdio transport remains the default for local Claude Code, Codex, Cursor and VS Code configs.
         </li>
         <li>
           Set <code>OPENBELFRY_SESSION_PATH</code> if the long-running MCP service should use a dedicated

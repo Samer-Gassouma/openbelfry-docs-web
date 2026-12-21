@@ -1,8 +1,6 @@
 import { Callout } from '../components/Callout';
 import { CodeBlock } from '../components/CodeBlock';
-import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
-import { VideoWalkthrough } from '../components/VideoWalkthrough';
 import {
   EXPORT_DATASETS,
   EXPORT_PARAMS,
@@ -34,7 +32,6 @@ import {
   STARTER_VERCEL,
   STARTER_VERIFY,
 } from '../data/starter';
-import { videoBySection } from '../data/videos';
 
 const STARTER_ENV_LOCAL = `# .env.local — complete working example for local development
 NEXT_PUBLIC_BELFRY_DOMAIN=valleyofthecommons.com
@@ -526,48 +523,23 @@ export function flattenSessionForExport(
 }`;
 
 export function NextjsStarter() {
-  const video = videoBySection('sign-in');
   return (
-    <div className="section">
-      <PageHeader
-        num="04"
-        kicker="Next.js Starter & Data Export"
-        title="Sign in with Belfry in five minutes."
-        lead={
-          <>
-            A clean, production-quality <strong>Next.js 15 (App Router, TypeScript)</strong> starter for
-            Sign in with Belfry and one-click CSV/JSON data export. It implements Belfry’s real OAuth 2.0
-            Authorization Code + PKCE (S256) flow, keeps the session in a signed HttpOnly cookie, and
-            ships a developer-focused dashboard.
-          </>
-        }
-        pills={
-          <>
-            <Pill tone="lime">3 runtime deps</Pill>
-            <Pill tone="neutral">84 automated tests</Pill>
-            <Pill tone="neutral">No auth SDK</Pill>
-            <Pill tone="orange">Signed HttpOnly session</Pill>
-          </>
-        }
-      />
+    <>
+      <div className="section-divider" />
 
-      <VideoWalkthrough
-        title={video.title}
-        subtitle={video.subtitle}
-        duration={video.duration}
-        src={video.src}
-        chapters={video.chapters}
-        sectionHref="#sign-in"
-        sectionLabel="Full OAuth + NIP-46 specification"
-      />
-      <Callout type="info" title="Video 1 also anchors the Sign in with Belfry specification">
-        <p>
-          The same walkthrough is embedded at the top of{' '}
-          <a href="#sign-in">Sign in with Belfry</a> ({video.filename}, {video.duration}), together with
-          the complete <code>prompt=none</code> 403, admin approval (kinds 8550/8551/8552) and fixed
-          port 43123 troubleshooting callouts.
-        </p>
-      </Callout>
+      <h2 id="nextjs-starter">Next.js Starter &amp; Data Export</h2>
+      <p className="lead">
+        A clean, production-quality <strong>Next.js 15 (App Router, TypeScript)</strong> starter for
+        Sign in with Belfry and one-click CSV/JSON data export. It implements Belfry’s real OAuth 2.0
+        Authorization Code + PKCE (S256) flow, keeps the session in a signed HttpOnly cookie, and
+        ships a developer-focused dashboard.
+      </p>
+      <div className="page-header-pills">
+        <Pill tone="lime">3 runtime deps</Pill>
+        <Pill tone="neutral">84 automated tests</Pill>
+        <Pill tone="neutral">No auth SDK</Pill>
+        <Pill tone="orange">Signed HttpOnly session</Pill>
+      </div>
 
       <ul className="check-list">
         {STARTER_FACTS.map((fact) => (
@@ -1006,6 +978,6 @@ NEXT_PUBLIC_BELFRY_DEMO_MODE=true`}
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   );
 }

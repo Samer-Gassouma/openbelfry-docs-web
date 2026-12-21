@@ -131,8 +131,8 @@ export function Architecture() {
   return (
     <div className="section">
       <PageHeader
-        num="02"
-        kicker="Architecture & Repo Map"
+        num="07"
+        kicker="Architecture & Monorepo"
         title="One Compose project, one public door."
         lead={
           <>

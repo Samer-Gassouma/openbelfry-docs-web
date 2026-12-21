@@ -56,3 +56,26 @@ Built a static-exportable Vite + React + TypeScript documentation site for OpenB
 
 4. **Verification**
    - Verified `npm run typecheck`, `npm run build`, and HTTP 200 smoke test across `/`, assets, fonts, and all 3 `/videos/*.mp4` files.
+
+## Milestone — Three-Column Developer Docs Redesign (2026-12-21)
+
+1. **Theme & palette**
+   - Replaced the dark forest-green theme and removed every raw hex swatch/palette display from the UI.
+   - Added a neutral dark default (`#09090b` background, `#111113` surfaces, `#27272a` borders, `#f4f4f5` text, `#a1a1aa` muted, `#4ade80` accent) plus a light theme with a header toggle persisted in `localStorage` (`openbelfry-theme`).
+   - Rewrote `styles.css` around CSS variables; updated `index.html` theme-color/pre-paint theme script and theme-aware `BrandMark`.
+
+2. **Layout**
+   - Sticky 56px header with OpenBelfry Docs brand, small badge, `Search docs... ⌘K` trigger, and theme toggle.
+   - Sticky 256px grouped left sidebar (Getting Started, Authentication, Developer Tools, Reference) with subtle left-border active indicator and mobile drawer.
+   - Center column capped at 780px with uppercase eyebrow, h1, lead, hover `#` heading anchors, left-accent callouts, clean tables, code blocks with language label + Copy, and a shared `Tabs` component.
+   - Right sticky 220px "On this page" TOC hidden below 1280px with scroll-spy indicator; prev/next pager on every page; hash routing supports page ids and heading anchors.
+
+3. **Content**
+   - Split NIP-46 & Bunker Protocol into its own page; added Run Locally (Docker & Podman) page with clearly marked placeholder commands and a coming-soon note for verified commands/ports.
+   - Updated all `openbelfry-mcp` setup/login commands to the zero-flag default (auto-connects to `valleyofthecommons.com`, `--belfry <domain>` optional override).
+   - MCP client tabs now cover Claude Code, Codex, Cursor and VS Code (`.vscode/mcp.json` with `"servers"`); kept Next.js starter content on the Sign in page and all three walkthrough videos wired with 16:9 player and caption.
+
+4. **Verification**
+   - `npm run typecheck` and `npm run build` exit 0.
+   - `grep -riE '1a231d|2b3a31|33453a|f89b0e|d6ff52|f3f6f1' src` returns nothing.
+   - Smoke-tested in browser: three-column layout, theme toggle persistence, page routing, tabs, search modal, and video wiring.

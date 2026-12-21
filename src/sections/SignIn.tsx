@@ -5,6 +5,7 @@ import { Pill } from '../components/Pill';
 import { VideoWalkthrough } from '../components/VideoWalkthrough';
 import { BELFRY_JSON_SAMPLE, SESSION_ERRORS, SESSION_HTTP_FLOW } from '../data/api';
 import { videoBySection } from '../data/videos';
+import { NextjsStarter } from './NextjsStarter';
 
 const DISCOVERY_SNIPPET = `GET https://<domain>/.well-known/belfry.json
 
@@ -117,65 +118,6 @@ const OAUTH_TOKEN_RESPONSE = `{
   "scope": "policy:belfry-event",
   "bunker_url": "bunker://…"
 }`;
-
-const NIP46_CONNECT = `import { generateSecretKey } from "nostr-tools";
-import { BunkerSigner, parseBunkerInput } from "nostr-tools/nip46";
-
-// A fresh client/session key for THIS device and sign-in. It is never the member's key.
-const sessionSecretKey = generateSecretKey(); // Uint8Array(32)
-
-const bp = await parseBunkerInput(bunkerUrl); // bunker://<pubkey>?relay=…&secret=…
-if (!bp) throw new Error("Invalid or unreachable bunker:// URL");
-
-// Verified against nostr-tools 2.10.4: constructor takes the client secret and BunkerPointer.
-const signer = new BunkerSigner(sessionSecretKey, bp);
-await signer.connect();
-const pubkey = await signer.getPublicKey(); // the member's hex pubkey
-
-// Build and sign a NIP-98 HTTP authorization (kind 27235) without ever seeing a private key.
-const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-
-const toBase64 = (text: string) =>
-  typeof Buffer !== "undefined"
-    ? Buffer.from(text, "utf8").toString("base64")
-    : btoa(unescape(encodeURIComponent(text)));
-
-export async function nip98Authorization(
-  method: string,
-  url: string,
-  bodyText = "",
-): Promise<string> {
-  const tags: string[][] = [
-    ["u", url],
-    ["method", method.toUpperCase()],
-  ];
-  if (bodyText) {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(bodyText));
-    tags.push(["payload", toHex(new Uint8Array(digest))]);
-  }
-  // signEvent() sends {"method":"sign_event","params":[event]} over the bunker relay;
-  // the signer signs with the member's key and returns the verified event.
-  const signed = await signer.signEvent({
-    pubkey,
-    kind: 27235,
-    created_at: Math.floor(Date.now() / 1000),
-    tags,
-    content: "",
-  });
-  return "Nostr " + toBase64(JSON.stringify(signed));
-}
-
-// Example: authenticated GET with no body.
-const url = "https://belfry.example.org/api/v1/me";
-const auth = await nip98Authorization("GET", url);
-const me = await fetch(url, { headers: { Authorization: auth } });
-
-// Other signer methods exposed by BunkerSigner:
-//   signer.signEvent(template), signer.nip44Encrypt(pubkey, plaintext),
-//   signer.nip44Decrypt(pubkey, ciphertext), signer.nip04Encrypt/Decrypt, signer.getRelays()
-// Close the subscription when your app no longer needs the signer.
-await signer.close();`;
 
 const DM_REQUEST = `# From the fresh session key, send the belfry's key a NIP-17 DM on sign_in.sessions.relays:
 # kind 14 private message, sealed (kind 13) and gift-wrapped (kind 1059) — nip17.wrapEvent in nostr-tools.
@@ -296,20 +238,6 @@ const SUBDOMAIN_ERRORS = [
   { code: 'app_not_approved', detail: 'After the right code: app not approved yet; a request went to the admins' },
 ];
 
-const NIP46_METHODS = [
-  'connect',
-  'get_public_key',
-  'sign_event',
-  'nip44_encrypt',
-  'nip44_decrypt',
-  'nip04_encrypt',
-  'nip04_decrypt',
-  'ping',
-  'get_relays',
-  'switch_relays (null)',
-  'derive_secret (own apps / wallet only)',
-];
-
 const HEADLESS_STEPS = [
   'Discover the belfry from the address’s domain: GET https://<domain>/.well-known/belfry.json. Read sign_in.sessions: {pubkey, npub, relays[], api}. /.well-known/nostr.json?name=<name> tells you whether the name exists.',
   'Make a fresh session key pair for this sign-in on this device. Keep its secret where your app keeps secrets (browser storage, phone keychain). It is not the person’s key and is worth nothing without the session the belfry opens for it.',
@@ -381,7 +309,7 @@ export function SignIn() {
           </p>
           <span className="card-link">Headless flow →</span>
         </a>
-        <a className="path-card" href="#sign-in-nip46">
+        <a className="path-card" href="#nip46">
           <Pill tone="neutral">Any session</Pill>
           <h3 id="sign-in-path-nip46">NIP-46 remote signing</h3>
           <p>
@@ -625,37 +553,6 @@ export function SignIn() {
         </p>
       </Callout>
 
-      <h2 id="sign-in-nip46">NIP-46 bunker:// remote signing</h2>
-      <p>
-        The token response contains a <code>bunker://</code> URL on the bunker relay{' '}
-        <code>wss://bunker.&lt;domain&gt;</code>. Connect with a fresh client key as the NIP-46 client;
-        the signer binds the connection to the first key that connects (or to <code>client_pubkey</code>{' '}
-        sent in the token request). Unclaimed connections expire after 600 seconds
-        (<code>SIGNER_UNCLAIMED_SECONDS=600</code>).
-      </p>
-      <CodeBlock
-        code={`bunker://<connection pubkey>?relay=wss://bunker.<domain>&secret=...`}
-        lang="text"
-        title="Bunker URL shape"
-      />
-      <CodeBlock
-        code={NIP46_CONNECT}
-        lang="ts"
-        title="Complete BunkerSigner (nostr-tools) + NIP-98 signing without a private key"
-      />
-      <h3 id="sign-in-methods">Signer methods</h3>
-      <div className="pill-list">
-        {NIP46_METHODS.map((m) => (
-          <Pill key={m} tone="neutral">{m}</Pill>
-        ))}
-      </div>
-      <p>
-        From then on <code>get_public_key</code> returns the person’s key and <code>sign_event</code>{' '}
-        signs with it: what your app publishes is theirs, under <code>xavier@belfry.sh</code>. Outside
-        apps cannot have NIP-98 events signed for the belfry’s own hosts. Belfry API calls from an app use
-        NIP-98 signed with the member key through this session.
-      </p>
-
       <h2 id="sign-in-headless">Headless sessions: /api/v1/session &amp; NIP-17 DM</h2>
       <p>
         For apps that cannot redirect — bots, agents, native apps, phone apps. The belfry announces its
@@ -778,6 +675,8 @@ export function SignIn() {
           “move to my own key”. Never print secrets or tokens (<code>PRIV-31</code>).
         </p>
       </Callout>
+
+      <NextjsStarter />
     </div>
   );
 }

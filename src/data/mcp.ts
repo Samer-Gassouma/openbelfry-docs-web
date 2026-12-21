@@ -13,22 +13,30 @@ export const MCP_OVERVIEW = [
   'Six low-token context tools grounded in data/index.json and four Belfry auth tools: connect_belfry plus fail-closed whoami, check_pass, and export_data_csv.',
   'Default transport is stdio. Optional Streamable HTTP serves at http://127.0.0.1:<port>/mcp (default port 3456).',
   'Sessions are stored at ~/.config/openbelfry-mcp/session.json with mode 0600 (override with OPENBELFRY_SESSION_PATH).',
-  'whoami, check_pass and export_data_csv are strictly fail-closed: no session, an expired session, or missing credentials returns isError: true telling the caller to run openbelfry-mcp setup --belfry <domain>; they never make an unauthenticated request.',
+  'whoami, check_pass and export_data_csv are strictly fail-closed: no session, an expired session, or missing credentials returns isError: true telling the caller to run openbelfry-mcp setup; they never make an unauthenticated request.',
 ];
 
-export const MCP_SETUP_ONELINER = `openbelfry-mcp setup --belfry example.org`;
+export const MCP_SETUP_ONELINER = `# Zero-flag default: auto-connects to valleyofthecommons.com
+openbelfry-mcp setup
+
+# Optional override for another belfry
+openbelfry-mcp setup --belfry <domain>`;
 
 export const MCP_SETUP_STEPS = [
-  'Discovers GET https://<domain>/.well-known/belfry.json (endpoints under sign_in.connect, API base, console/apps origins).',
+  'Auto-connects to valleyofthecommons.com by default (override with --belfry <domain>), then discovers GET https://<domain>/.well-known/belfry.json (endpoints under sign_in.connect, API base, console/apps origins).',
   'Starts a local callback server on 127.0.0.1 at the fixed default port 43123 (http://127.0.0.1:43123/callback, override with --port <n> or 0 for ephemeral) with PKCE S256 (code_verifier, code_challenge) and a random state. The printed redirect_uri must be approved once at https://belfry.<domain>/apps. If the requested port is busy (EADDRINUSE), the CLI falls back to an ephemeral port and logs the bound port + a note to stderr that the fallback redirect URI needs its own approval.',
   'Opens the browser at Belfry’s normal authorize page (/connect/authorize without prompt=none): an existing browser session (known_member) redirects straight back to /callback?code=...&state=...; otherwise Belfry shows its normal sign-in page (email code, passkey, or one-tap) and the approval/request UI for unapproved apps. The CLI validates state strictly, exchanges the code + verifier at /connect/token (or /api/oauth/token), saves the session to ~/.config/openbelfry-mcp/session.json with 0600 permissions, and serves: “Signed in to OpenBelfry as <npub> — you can close this tab.”',
   'Opt-in --silent tries prompt=none first. If the browser is not signed in, Belfry redirects the callback with error=login_required; the CLI validates state, generates a fresh PKCE pair + fresh state, and immediately answers with 302 Found to the same authorize URL without prompt=none, landing on the normal sign-in page.',
   'Other errors / unapproved app / timeout: a clear HTML error page is served and the CLI exits non-zero with the direct sign-in URL and a note that the app/redirect URI must be approved at https://belfry.<domain>/apps. State mismatches always return HTTP 400 (CSRF protection) and never save a session.',
-  'Prints ready-to-paste MCP client config for Claude Code, Cursor, Codex and OpenCode (or writes it with --write-config).',
+  'Prints ready-to-paste MCP client config for Claude Code, Codex, Cursor and VS Code (or writes it with --write-config).',
 ];
 
-export const MCP_SETUP_SYNTAX = `openbelfry-mcp setup --belfry <domain> [--mode connect|oauth]
-  [--client claude|cursor|codex|opencode|all|none] [--write-config]
+export const MCP_SETUP_SYNTAX = `# Zero-flag default — auto-connects to valleyofthecommons.com
+openbelfry-mcp setup
+
+# Optional overrides
+openbelfry-mcp setup [--belfry <domain>] [--mode connect|oauth]
+  [--client claude|codex|cursor|vscode|all|none] [--write-config]
   [--silent] [--no-browser] [--port <n>] [--timeout <sec>]`;
 
 export interface OptionRow {
@@ -40,7 +48,7 @@ export const MCP_SETUP_OPTIONS: OptionRow[] = [
   {
     option: '--belfry <domain>',
     meaning:
-      'Belfry domain (or full https:// URL for local/mock testing). Also read from OPENBELFRY_DOMAIN.',
+      'Optional override. Without it, setup auto-connects to valleyofthecommons.com. Accepts a domain or a full https:// URL for local/mock testing. Also read from OPENBELFRY_DOMAIN.',
   },
   {
     option: '--mode connect|oauth',
@@ -50,12 +58,12 @@ export const MCP_SETUP_OPTIONS: OptionRow[] = [
   {
     option: '--client <name>',
     meaning:
-      'claude, cursor, codex, opencode, all (default), or none.',
+      'claude, codex, cursor, vscode, all (default), or none.',
   },
   {
     option: '--write-config',
     meaning:
-      'Write config files instead of only printing snippets: Claude .mcp.json, Cursor .cursor/mcp.json, Codex ~/.codex/config.toml, OpenCode opencode.json.',
+      'Write config files instead of only printing snippets: Claude .mcp.json, Codex ~/.codex/config.toml, Cursor .cursor/mcp.json, VS Code .vscode/mcp.json.',
   },
   {
     option: '--silent',
@@ -90,7 +98,7 @@ export const MCP_SETUP_OPTIONS: OptionRow[] = [
 ];
 
 export interface ClientSetup {
-  id: 'claude' | 'cursor' | 'codex' | 'opencode';
+  id: 'claude' | 'codex' | 'cursor' | 'vscode';
   name: string;
   configPath: string;
   setupCommand: string;
@@ -105,7 +113,7 @@ export const MCP_CLIENTS: ClientSetup[] = [
     id: 'claude',
     name: 'Claude Code',
     configPath: '.mcp.json (current directory)',
-    setupCommand: 'openbelfry-mcp setup --belfry example.org --client claude --write-config',
+    setupCommand: 'openbelfry-mcp setup --client claude --write-config',
     manualCommand: `claude mcp add openbelfry -- node ${MCP_ENTRY}`,
     snippetLabel: '.mcp.json',
     snippet: `{
@@ -119,10 +127,21 @@ export const MCP_CLIENTS: ClientSetup[] = [
     note: 'setup prints the claude mcp add line and the JSON snippet; --write-config writes .mcp.json in the current directory.',
   },
   {
+    id: 'codex',
+    name: 'Codex',
+    configPath: '~/.codex/config.toml',
+    setupCommand: 'openbelfry-mcp setup --client codex --write-config',
+    snippetLabel: '~/.codex/config.toml',
+    snippet: `[mcp_servers.openbelfry]
+command = "node"
+args = ["${MCP_ENTRY}"]`,
+    note: '--write-config replaces only the [mcp_servers.openbelfry] table in ~/.codex/config.toml.',
+  },
+  {
     id: 'cursor',
     name: 'Cursor',
     configPath: '.cursor/mcp.json',
-    setupCommand: 'openbelfry-mcp setup --belfry example.org --client cursor --write-config',
+    setupCommand: 'openbelfry-mcp setup --client cursor --write-config',
     snippetLabel: '.cursor/mcp.json',
     snippet: `{
   "mcpServers": {
@@ -135,50 +154,42 @@ export const MCP_CLIENTS: ClientSetup[] = [
     note: '--write-config merges the openbelfry entry into .cursor/mcp.json without overwriting other servers.',
   },
   {
-    id: 'codex',
-    name: 'Codex',
-    configPath: '~/.codex/config.toml',
-    setupCommand: 'openbelfry-mcp setup --belfry example.org --client codex --write-config',
-    snippetLabel: '~/.codex/config.toml',
-    snippet: `[mcp_servers.openbelfry]
-command = "node"
-args = ["${MCP_ENTRY}"]`,
-    note: '--write-config replaces only the [mcp_servers.openbelfry] table in ~/.codex/config.toml.',
-  },
-  {
-    id: 'opencode',
-    name: 'OpenCode',
-    configPath: 'opencode.json',
-    setupCommand: 'openbelfry-mcp setup --belfry example.org --client opencode --write-config',
-    snippetLabel: 'opencode.json',
+    id: 'vscode',
+    name: 'VS Code',
+    configPath: '.vscode/mcp.json',
+    setupCommand: 'openbelfry-mcp setup --client vscode --write-config',
+    snippetLabel: '.vscode/mcp.json',
     snippet: `{
-  "mcp": {
+  "servers": {
     "openbelfry": {
-      "type": "local",
-      "command": ["node", "${MCP_ENTRY}"],
-      "enabled": true
+      "type": "stdio",
+      "command": "node",
+      "args": ["${MCP_ENTRY}"]
     }
   }
 }`,
-    note: '--write-config merges the openbelfry entry under the mcp key in opencode.json.',
+    note: 'VS Code uses .vscode/mcp.json with a top-level "servers" object (not "mcpServers"). --write-config creates or merges the openbelfry server entry.',
   },
 ];
 
-export const MCP_ALL_CLIENTS = `# Write configs for Claude Code, Cursor, Codex and OpenCode in one pass
-openbelfry-mcp setup --belfry example.org --client all --write-config
+export const MCP_ALL_CLIENTS = `# Write configs for Claude Code, Codex, Cursor and VS Code in one pass
+openbelfry-mcp setup --client all --write-config
 
 # Print snippets for one client without writing files
-openbelfry-mcp setup --belfry example.org --client claude`;
+openbelfry-mcp setup --client claude`;
 
 export const MCP_PATH_NOTE =
   'setup always prints or writes the absolute path of the built dist/cli.js on your machine; the snippets above show the verified path from this kit.';
 
-export const MCP_LOGIN_COMMANDS = `# Browser sign-in (same flow as setup)
-openbelfry-mcp login --belfry example.org --mode oauth
+export const MCP_LOGIN_COMMANDS = `# Browser sign-in (same flow as setup; auto-connects to valleyofthecommons.com)
+openbelfry-mcp login
+
+# Optional override for another belfry with legacy OAuth mode
+openbelfry-mcp login --belfry <domain> --mode oauth
 
 # Headless (no browser): save token/pubkey/bunker/NIP-98 key directly
-openbelfry-mcp login --belfry example.org --token <token> --pubkey <64-hex>
-openbelfry-mcp login --belfry example.org --bunker-url 'bunker://...' --pubkey <64-hex>
+openbelfry-mcp login --token <token> --pubkey <64-hex>
+openbelfry-mcp login --bunker-url 'bunker://...' --pubkey <64-hex>
 
 # Show auth state without printing secrets
 openbelfry-mcp status
@@ -218,7 +229,7 @@ export const MCP_ENV_OVERRIDES = [
   'OPENBELFRY_SESSION_PATH — override the session file path',
   'OPENBELFRY_INDEX_PATH — override data/index.json path',
   'OPENBELFRY_REPOS_DIR — default repos directory for build-index',
-  'OPENBELFRY_DOMAIN — default --belfry domain for setup/login',
+  'OPENBELFRY_DOMAIN — optional override for the default belfry domain (valleyofthecommons.com)',
 ];
 
 export interface McpToolParam {
@@ -465,7 +476,7 @@ Send the user to belfry.<domain>/connect/authorize (or apps.<domain>/api/oauth/a
   "mode": "connect"
 }`,
     behavior:
-      'Check whether this MCP server already has a valid Belfry session. When authenticated, returns {authenticated: true, domain, pubkey, npub, mode, expiresAt}. Otherwise returns structured, non-blocking setup instructions with the exact openbelfry-mcp setup --belfry <domain> command and the Belfry authorize endpoint URL.',
+      'Check whether this MCP server already has a valid Belfry session. When authenticated, returns {authenticated: true, domain, pubkey, npub, mode, expiresAt}. Otherwise returns structured, non-blocking setup instructions with the exact openbelfry-mcp setup command and the Belfry authorize endpoint URL.',
     params: [
       {
         name: 'domain',
@@ -487,12 +498,12 @@ Send the user to belfry.<domain>/connect/authorize (or apps.<domain>/api/oauth/a
   "reason": "No local Belfry session file found.",
   "domain": "example.org",
   "mode": "connect",
-  "command": "openbelfry-mcp setup --belfry example.org",
+  "command": "openbelfry-mcp setup",
   "authorizeUrl": "https://belfry.example.org/connect/authorize",
   "approvalUrl": "https://belfry.example.org/apps",
   "sessionPath": "/home/user/.config/openbelfry-mcp/session.json",
   "instructions": [
-    "Run in a terminal: openbelfry-mcp setup --belfry example.org",
+    "Run in a terminal: openbelfry-mcp setup",
     "The setup command opens a browser. If this browser is already signed in to Belfry it completes silently (prompt=none); otherwise the browser is redirected straight to Belfry's interactive sign-in page.",
     "Do not call authenticated tools until setup finishes; they fail closed while unauthenticated.",
     "If this is a new app, an admin may need to approve it at https://belfry.example.org/apps."
@@ -549,7 +560,7 @@ Send the user to belfry.<domain>/connect/authorize (or apps.<domain>/api/oauth/a
 }`,
     detail: [
       'Reads GET /api/v1/me (NIP-98), with POST /api/v1/whois fallback and public /.well-known/nostr.json profile lookup.',
-      'Fails closed when not signed in or expired; tells the caller to run openbelfry-mcp setup --belfry <domain>.',
+      'Fails closed when not signed in or expired; tells the caller to run openbelfry-mcp setup.',
     ],
   },
   {

@@ -109,8 +109,8 @@ export function ApiReference() {
   return (
     <div className="section">
       <PageHeader
-        num="07"
-        kicker="API & Well-Known Reference"
+        num="08"
+        kicker="API & Endpoints"
         title="Everything the belfry publishes."
         lead={
           <>

@@ -2,63 +2,96 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BrandMark } from './components/BrandMark';
 import { OnThisPage } from './components/OnThisPage';
 import { SearchModal } from './components/SearchModal';
-import { isSectionId, NAV_SECTIONS, type SectionId } from './data/nav';
+import { NAV_GROUPS, NAV_SECTIONS, resolveHash, type SectionId } from './data/nav';
 import { buildSearchIndex, type SearchEntry } from './data/search';
 import { ApiReference } from './sections/ApiReference';
 import { Architecture } from './sections/Architecture';
 import { Contributing } from './sections/Contributing';
 import { McpAgents } from './sections/McpAgents';
-import { NextjsStarter } from './sections/NextjsStarter';
+import { Nip46 } from './sections/Nip46';
 import { Overview } from './sections/Overview';
+import { RunLocally } from './sections/RunLocally';
 import { SignIn } from './sections/SignIn';
 
-function readSectionFromHash(): SectionId {
-  const raw = window.location.hash.replace(/^#\/?/, '').split('?')[0];
-  return isSectionId(raw) ? raw : 'overview';
+type Theme = 'dark' | 'light';
+const THEME_KEY = 'openbelfry-theme';
+
+function readTheme(): Theme {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.getAttribute('data-theme');
+    if (attr === 'light' || attr === 'dark') return attr;
+  }
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'dark';
 }
 
 function SectionView({ section }: { section: SectionId }) {
   switch (section) {
     case 'overview':
       return <Overview />;
-    case 'architecture':
-      return <Architecture />;
+    case 'run-locally':
+      return <RunLocally />;
     case 'sign-in':
       return <SignIn />;
-    case 'nextjs-starter':
-      return <NextjsStarter />;
+    case 'nip46':
+      return <Nip46 />;
     case 'mcp-agents':
       return <McpAgents />;
     case 'contributing':
       return <Contributing />;
+    case 'architecture':
+      return <Architecture />;
     case 'api-reference':
       return <ApiReference />;
   }
 }
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
 export function App() {
-  const [section, setSection] = useState<SectionId>(() => readSectionFromHash());
+  const initialHash = useMemo(() => resolveHash(window.location.hash), []);
+  const [section, setSection] = useState<SectionId>(initialHash.section);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+  const [theme, setTheme] = useState<Theme>(() => readTheme());
+  const [pendingAnchor, setPendingAnchor] = useState<string | null>(initialHash.anchor);
+  const pendingRef = useRef<string | null>(initialHash.anchor);
   const anchorTimer = useRef<number | undefined>(undefined);
   const searchIndex = useMemo(() => buildSearchIndex(), []);
 
   useEffect(() => {
-    if (!window.location.hash || !isSectionId(window.location.hash.replace(/^#/, ''))) {
-      window.history.replaceState(null, '', `#${readSectionFromHash()}`);
+    if (!window.location.hash || !resolveHash(window.location.hash).anchor && !window.location.hash) {
+      window.history.replaceState(null, '', `#${initialHash.section}`);
     }
+  }, [initialHash.section]);
+
+  useEffect(() => {
     const onHashChange = () => {
-      setSection(readSectionFromHash());
+      const next = resolveHash(window.location.hash);
+      pendingRef.current = next.anchor;
+      setPendingAnchor(next.anchor);
+      setSection(next.section);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#09090b');
+  }, [theme]);
+
+  useEffect(() => {
+    if (!pendingRef.current) window.scrollTo({ top: 0, behavior: 'auto' });
     setDrawerOpen(false);
   }, [section]);
 
@@ -68,17 +101,38 @@ export function App() {
     if (anchorTimer.current) window.clearTimeout(anchorTimer.current);
     anchorTimer.current = window.setTimeout(() => {
       const el = document.getElementById(anchor);
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        const offset = window.innerWidth <= 960 ? 78 : 24;
-        window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - offset), behavior: 'smooth' });
-      }
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      pendingRef.current = null;
       setPendingAnchor(null);
     }, 90);
     return () => {
       if (anchorTimer.current) window.clearTimeout(anchorTimer.current);
     };
   }, [pendingAnchor, section]);
+
+  // Add a hover '#' anchor link to every h2/h3 inside the page content.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      document.querySelectorAll<HTMLElement>('.section h2[id], .section h3[id]').forEach((heading) => {
+        if (heading.querySelector(':scope > .heading-anchor')) return;
+        const label = (heading.textContent ?? '').trim();
+        const link = document.createElement('a');
+        link.className = 'heading-anchor';
+        link.href = `#${heading.id}`;
+        link.textContent = '#';
+        link.setAttribute('aria-label', `Link to ${label}`);
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          const target = document.getElementById(heading.id);
+          if (!target) return;
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          window.history.replaceState(null, '', `#${heading.id}`);
+        });
+        heading.appendChild(link);
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [section]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -90,12 +144,7 @@ export function App() {
       if (e.key === '/' && !searchOpen) {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName;
-        if (
-          target?.isContentEditable ||
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT'
-        ) {
+        if (target?.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
           return;
         }
         e.preventDefault();
@@ -115,41 +164,25 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [drawerOpen]);
 
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      const link = target?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
-      if (!link) return;
-      const raw = (link.getAttribute('href') ?? '').slice(1);
-      if (!raw || isSectionId(raw)) return;
-      const el = document.getElementById(raw);
-      if (!el) return;
-      event.preventDefault();
-      const offset = window.innerWidth <= 960 ? 78 : 24;
-      const rect = el.getBoundingClientRect();
-      window.scrollTo({ top: Math.max(0, rect.top + window.scrollY - offset), behavior: 'smooth' });
-    };
-    document.addEventListener('click', onClick);
-    return () => document.removeEventListener('click', onClick);
-  }, []);
-
-  const handleSearchSelect = useCallback((entry: SearchEntry) => {
-    setSearchOpen(false);
-    if (entry.section === section) {
-      if (entry.anchor) {
-        setPendingAnchor(entry.anchor);
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleSearchSelect = useCallback(
+    (entry: SearchEntry) => {
+      setSearchOpen(false);
+      if (entry.section === section) {
+        if (entry.anchor) setPendingAnchor(entry.anchor);
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
-      return;
-    }
-    if (entry.anchor) setPendingAnchor(entry.anchor);
-    window.location.hash = entry.section;
-  }, [section]);
+      pendingRef.current = entry.anchor ?? null;
+      if (entry.anchor) setPendingAnchor(entry.anchor);
+      window.location.hash = entry.section;
+    },
+    [section],
+  );
 
   const activeIndex = NAV_SECTIONS.findIndex((s) => s.id === section);
   const prev = activeIndex > 0 ? NAV_SECTIONS[activeIndex - 1] : null;
   const next = activeIndex < NAV_SECTIONS.length - 1 ? NAV_SECTIONS[activeIndex + 1] : null;
+  const toggleTheme = () => setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
 
   return (
     <div className="app-shell">
@@ -157,172 +190,157 @@ export function App() {
         Skip to content
       </a>
 
-      <div
-        className={`drawer-backdrop${drawerOpen ? ' is-visible' : ''}`}
-        onClick={() => setDrawerOpen(false)}
-        aria-hidden="true"
-      />
-
-      <aside className={`sidebar${drawerOpen ? ' is-open' : ''}`} aria-label="Documentation navigation">
-        <div className="sidebar-brand-row">
-          <a className="sidebar-brand" href="#overview" onClick={() => setDrawerOpen(false)}>
-            <BrandMark size={32} />
-            <span className="sidebar-brand-text">
-              <span className="sidebar-brand-name">OpenBelfry</span>
-              <span className="sidebar-brand-sub">Documentation</span>
-            </span>
-          </a>
+      <header className="top-header">
+        <div className="header-left">
           <button
             type="button"
-            className="sidebar-close"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Close navigation"
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <path
-                d="M6 6l12 12M18 6 6 18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
-          <span className="search-trigger-left">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path
-                d="m20 20-3.5-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span>Search docs…</span>
-          </span>
-          <span className="search-trigger-keys">
-            <kbd>/</kbd>
-            <kbd>{isMac ? '⌘K' : 'Ctrl K'}</kbd>
-          </span>
-        </button>
-
-        <div className="sidebar-section-label">Guides</div>
-        <nav className="sidebar-nav">
-          {NAV_SECTIONS.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              className={`sidebar-link${item.id === section ? ' is-active' : ''}`}
-              aria-current={item.id === section ? 'page' : undefined}
-              onClick={() => setDrawerOpen(false)}
-            >
-              <span className="sidebar-link-num">{item.num}</span>
-              <span className="sidebar-link-body">
-                <span className="sidebar-link-label">{item.label}</span>
-              </span>
-            </a>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-badge-row">
-            <span className="pill pill-lime">Verified source</span>
-            <span className="pill pill-neutral">Static export</span>
-          </div>
-          <p className="sidebar-footer-note">
-            Self-hosted fonts: Source Serif 4, Inter and JetBrains Mono. No external requests.
-          </p>
-        </div>
-      </aside>
-
-      <div className="main-column">
-        <header className="mobile-topbar">
-          <button
-            type="button"
-            className="topbar-icon-btn"
+            className="icon-btn mobile-menu-btn"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={drawerOpen}
           >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                d="M4 7h16M4 12h16M4 17h16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </button>
-          <a className="topbar-brand" href="#overview">
-            <BrandMark size={22} />
-            <span>OpenBelfry Docs</span>
+          <a className="header-brand" href="#overview">
+            <BrandMark size={20} />
+            <span className="header-title">OpenBelfry Docs</span>
+            <span className="header-badge">docs</span>
           </a>
+        </div>
+        <div className="header-right">
           <button
             type="button"
-            className="topbar-icon-btn"
+            className="header-search"
             onClick={() => setSearchOpen(true)}
-            aria-label="Search documentation"
+            aria-label="Search docs"
           >
-            <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
               <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-              <path
-                d="m20 20-3.5-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
+              <path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span>Search docs...</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button
+            type="button"
+            className="icon-btn header-search-mobile"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search docs"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="m20 20-3.5-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
           </button>
-        </header>
+          <button
+            type="button"
+            className="icon-btn theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {theme === 'dark' ? (
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path
+                  d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                <path
+                  d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+          </button>
+        </div>
+      </header>
+
+      <div className="shell-body">
+        <div
+          className={`drawer-backdrop${drawerOpen ? ' is-visible' : ''}`}
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+
+        <aside className={`sidebar${drawerOpen ? ' is-open' : ''}`} aria-label="Documentation navigation">
+          <div className="sidebar-mobile-head">
+            <span className="sidebar-mobile-title">Navigation</span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close navigation"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          <nav className="sidebar-nav">
+            {NAV_GROUPS.map((group) => (
+              <div className="nav-group" key={group.label}>
+                <div className="nav-group-label">{group.label}</div>
+                {group.items.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className={`sidebar-link${item.id === section ? ' is-active' : ''}`}
+                    aria-current={item.id === section ? 'page' : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </aside>
 
         <main className="content" id="main-content">
-          <SectionView section={section} />
+          <div className="content-inner">
+            <SectionView section={section} />
 
-          <nav className="pager" aria-label="Section navigation">
-            {prev ? (
-              <a className="pager-link pager-prev" href={`#${prev.id}`}>
-                <span className="pager-dir">← Previous</span>
-                <span className="pager-title">
-                  <span className="pager-num">{prev.num}</span>
-                  {prev.label}
-                </span>
-              </a>
-            ) : (
-              <span className="pager-spacer" />
-            )}
-            {next ? (
-              <a className="pager-link pager-next" href={`#${next.id}`}>
-                <span className="pager-dir">Next →</span>
-                <span className="pager-title">
-                  <span className="pager-num">{next.num}</span>
-                  {next.label}
-                </span>
-              </a>
-            ) : (
-              <span className="pager-spacer" />
-            )}
-          </nav>
+            <nav className="pager" aria-label="Page navigation">
+              {prev ? (
+                <a className="pager-link pager-prev" href={`#${prev.id}`}>
+                  <span className="pager-dir">Previous</span>
+                  <span className="pager-title">{prev.label}</span>
+                </a>
+              ) : (
+                <span className="pager-spacer" />
+              )}
+              {next ? (
+                <a className="pager-link pager-next" href={`#${next.id}`}>
+                  <span className="pager-dir">Next</span>
+                  <span className="pager-title">{next.label}</span>
+                </a>
+              ) : (
+                <span className="pager-spacer" />
+              )}
+            </nav>
 
-          <footer className="site-footer">
-            <div className="site-footer-brand">
-              <BrandMark size={20} />
+            <footer className="site-footer">
               <span>OpenBelfry Documentation</span>
-            </div>
-            <p>
-              Synthesized from the OpenBelfry repositories, skill files, Next.js starter and MCP server.
-              Hash-routed static export — every section link is shareable.
-            </p>
-          </footer>
+              <span className="site-footer-sep">·</span>
+              <span>Hash-routed static export</span>
+            </footer>
+          </div>
         </main>
-      </div>
 
-      <OnThisPage section={section} />
+        <OnThisPage section={section} />
+      </div>
 
       <SearchModal
         open={searchOpen}
