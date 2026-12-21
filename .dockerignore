@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+*.log
+README.md
+ORCH_LOG.md
+.DS_Store
