@@ -4,56 +4,40 @@ import { PageHeader } from '../components/PageHeader';
 import { Pill } from '../components/Pill';
 import { Tabs } from '../components/Tabs';
 
-const DOCKER_PLACEHOLDER = `# Placeholder commands — NOT yet verified against the repository.
-# Verified build/run commands and ports are coming soon.
-
-# 1. Clone the server repository
-git clone https://github.com/openbelfry/open-belfry.git
-cd open-belfry/server
-
-# 2. Prepare local environment (placeholder)
-cp .env.example .env
-
-# 3. Build and start the stack (placeholder)
+const DOCKER_COMMANDS = `# Compose
 docker compose up -d --build
 
-# 4. Inspect running services (placeholder)
-docker compose ps
+# Single container
+docker build -t openbelfry-local . && docker run -d --name openbelfry-local -p 8180:8100 -v belfry-data:/data openbelfry-local
 
-# 5. Follow logs (placeholder)
-docker compose logs -f
+# Logs (see 6-digit login codes)
+docker logs -f openbelfry-local`;
 
-# 6. Stop the stack (placeholder)
-docker compose down`;
-
-const PODMAN_PLACEHOLDER = `# Placeholder commands — NOT yet verified against the repository.
-# Verified build/run commands and ports are coming soon.
-
-# 1. Clone the server repository
-git clone https://github.com/openbelfry/open-belfry.git
-cd open-belfry/server
-
-# 2. Prepare local environment (placeholder)
-cp .env.example .env
-
-# 3. Build and start the stack (placeholder; requires podman compose or podman-compose)
+const PODMAN_COMMANDS = `# Compose
 podman compose up -d --build
 
-# 4. Inspect running services (placeholder)
-podman compose ps
+# Single container
+podman build -t openbelfry-local . && podman run -d --name openbelfry-local -p 8180:8100 -v belfry-data:/data openbelfry-local
 
-# 5. Follow logs (placeholder)
-podman compose logs -f
+# Logs
+podman logs -f openbelfry-local`;
 
-# 6. Stop the stack (placeholder)
-podman compose down`;
+const HELPER_COMMANDS = `./run.sh up      # auto-detects Docker or Podman
+./run.sh down
+./run.sh logs
+./run.sh status
+./run.sh reset`;
 
-const PORTS_PLACEHOLDER = `# Placeholder port notes — NOT verified yet.
-# The authoritative host mappings live in server/infra/docker-compose.yml.
-# Verified ports and URLs will be documented here soon.
+const LOCAL_ENDPOINTS = [
+  ['Home', 'http://127.0.0.1:8180/'],
+  ['Discovery', 'http://127.0.0.1:8180/.well-known/belfry.json'],
+  ['Sign in (OAuth/PKCE)', 'http://127.0.0.1:8180/connect/authorize'],
+  ['Admin Console', 'http://127.0.0.1:8180/console'],
+  ['App Approvals', 'http://127.0.0.1:8180/apps'],
+  ['Health', 'http://127.0.0.1:8180/health'],
+];
 
-# Local entry point (placeholder):  http://localhost:8100
-# Additional service ports (placeholder):  8200 (internal only), 3000, 3170, 2525`;
+const MCP_LOCAL_SETUP = `OPENBELFRY_ORIGIN=http://127.0.0.1:8180 node dist/cli.js setup`;
 
 export function RunLocally() {
   return (
@@ -64,40 +48,43 @@ export function RunLocally() {
         title="Bring up the OpenBelfry stack on your machine."
         lead={
           <>
-            OpenBelfry runs as a single Docker Compose project (<code>belfry</code>). This page covers
-            the local build-and-run workflow with either Docker or Podman. The commands below are
-            placeholders until the verified commands and ports are published.
+            The <code>openbelfry-local-container</code> repository runs a complete local belfry with
+            Docker or Podman. It is rootless-safe (<code>USER 1000:0</code>) and needs zero{' '}
+            <code>.env</code>, external database or SMTP server: it bundles the real Rust{' '}
+            <code>belfry-signer</code> and Python <code>belfry-onboarding</code> on SQLite, a built-in{' '}
+            <code>aiosmtpd</code> dev mail catcher, and an auto-seeded admin{' '}
+            <code>dev@belfry.local</code>.
           </>
         }
         pills={
           <>
             <Pill tone="neutral">Docker Compose</Pill>
             <Pill tone="neutral">Podman</Pill>
-            <Pill tone="orange">Coming soon</Pill>
+            <Pill tone="lime">Rootless-safe</Pill>
+            <Pill tone="orange">Zero .env</Pill>
           </>
         }
       />
 
-      <Callout type="warn" title="Placeholder: verified commands and ports coming soon">
+      <Callout type="info" title="Batteries included — no external services">
         <p>
-          The Docker and Podman commands on this page are reasonable placeholders and are clearly
-          marked as unverified. They have not yet been confirmed against the repository. Verified build
-          and run commands, required environment variables, and the full local port list are coming
-          soon.
+          <code>openbelfry-local-container</code> runs the real Rust <code>belfry-signer</code> and
+          Python <code>belfry-onboarding</code> on SQLite, plus a built-in <code>aiosmtpd</code> dev
+          mail catcher. Login codes are printed to the container logs, so no SMTP setup is required.
         </p>
       </Callout>
 
       <h2 id="run-locally-prerequisites">Prerequisites</h2>
       <ul className="check-list">
-        <li>Docker Engine with the Compose plugin, or Podman with <code>podman compose</code> / <code>podman-compose</code>.</li>
-        <li>Git to clone the <code>open-belfry/server</code> repository.</li>
-        <li>Node.js 20+ for the chat PWA and dev-kit tooling (optional for the server stack).</li>
+        <li><code>git</code> to clone the <code>openbelfry-local-container</code> repository.</li>
+        <li>Docker Engine with the Compose plugin, or Podman with <code>podman compose</code>.</li>
+        <li>No <code>.env</code> file, external database or SMTP server is required.</li>
       </ul>
 
       <h2 id="run-locally-quickstart">Quick start</h2>
       <p>
-        Choose your container runtime. The commands below are placeholders — verify them against the
-        repository README before relying on them.
+        Choose your container runtime. Both expose the local stack on{' '}
+        <code>http://127.0.0.1:8180</code>.
       </p>
       <Tabs
         label="Container runtime"
@@ -107,10 +94,10 @@ export function RunLocally() {
             label: 'Docker',
             content: (
               <>
-                <CodeBlock code={DOCKER_PLACEHOLDER} lang="bash" title="Docker — placeholder commands" />
+                <CodeBlock code={DOCKER_COMMANDS} lang="bash" title="Docker — build, run and logs" />
                 <p className="tabs-note">
-                  Placeholder only: <code>docker compose up -d --build</code> and the rest of the
-                  workflow are not yet verified against the repository.
+                  Follow the logs with <code>docker logs -f openbelfry-local</code> to see the 6-digit
+                  login codes.
                 </p>
               </>
             ),
@@ -120,10 +107,10 @@ export function RunLocally() {
             label: 'Podman',
             content: (
               <>
-                <CodeBlock code={PODMAN_PLACEHOLDER} lang="bash" title="Podman — placeholder commands" />
+                <CodeBlock code={PODMAN_COMMANDS} lang="bash" title="Podman — build, run and logs" />
                 <p className="tabs-note">
-                  Placeholder only: if <code>podman compose</code> is not available, install{' '}
-                  <code>podman-compose</code> and substitute it in the commands above.
+                  Follow the logs with <code>podman logs -f openbelfry-local</code> to see the 6-digit
+                  login codes.
                 </p>
               </>
             ),
@@ -131,12 +118,52 @@ export function RunLocally() {
         ]}
       />
 
-      <h2 id="run-locally-ports">Ports &amp; URLs</h2>
+      <h3>Auto-detect helper</h3>
       <p>
-        The verified local port table is coming soon. Until then, the host mappings in{' '}
-        <code>server/infra/docker-compose.yml</code> are the source of truth.
+        <code>run.sh</code> detects whether Docker or Podman is available and wraps the common
+        lifecycle commands.
       </p>
-      <CodeBlock code={PORTS_PLACEHOLDER} lang="text" title="Ports — placeholder notes" />
+      <CodeBlock code={HELPER_COMMANDS} lang="bash" title="run.sh — auto-detect Docker or Podman" />
+
+      <h2 id="run-locally-endpoints">Live Local Endpoints</h2>
+      <p>
+        Once the stack is running, these endpoints are live on <code>127.0.0.1:8180</code>.
+      </p>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Endpoint</th>
+              <th>URL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {LOCAL_ENDPOINTS.map(([label, url]) => (
+              <tr key={url}>
+                <td>{label}</td>
+                <td><code>{url}</code></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="run-locally-sign-in">Test Sign in with Belfry locally (zero SMTP)</h2>
+      <ol className="check-list">
+        <li>
+          Sign in with the seeded admin <code>dev@belfry.local</code>.
+        </li>
+        <li>
+          Grab the 6-digit code printed in{' '}
+          <code>docker logs -f openbelfry-local</code> (or{' '}
+          <code>podman logs -f openbelfry-local</code>).
+        </li>
+        <li>
+          Approve local apps at <code>http://127.0.0.1:8180/apps</code>.
+        </li>
+      </ol>
+      <p>Point <code>openbelfry-mcp</code> at your local instance with:</p>
+      <CodeBlock code={MCP_LOCAL_SETUP} lang="bash" title="openbelfry-mcp against the local belfry" />
 
       <h2 id="run-locally-next-steps">Next steps</h2>
       <ul className="check-list">

@@ -37,7 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
         num: '02',
         label: 'Run Locally (Docker & Podman)',
         short: 'Run Locally',
-        blurb: 'Build and run the OpenBelfry stack locally with Docker or Podman.',
+        blurb: 'Run openbelfry-local-container locally with Docker or Podman — rootless, zero .env, dev@belfry.local.',
       },
     ],
   },

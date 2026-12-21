@@ -16,9 +16,9 @@ const NEW_ENTRIES: SearchEntry[] = [
     section: 'run-locally',
     anchor: 'run-locally-quickstart',
     title: 'Run Locally (Docker & Podman)',
-    subtitle: 'Docker and Podman tabs with placeholder build/run commands',
+    subtitle: 'openbelfry-local-container: Docker and Podman tabs, run.sh helper, local endpoints on 127.0.0.1:8180',
     kind: 'Guide',
-    text: 'Run OpenBelfry locally with Docker Compose or Podman. Placeholder commands marked as unverified: docker compose up -d --build, podman compose up -d --build, docker compose logs -f, docker compose down. Verified commands and ports are coming soon.',
+    text: 'Run OpenBelfry locally with openbelfry-local-container: rootless-safe USER 1000:0, zero .env or external DB/SMTP required; bundles real Rust belfry-signer and Python belfry-onboarding on SQLite, built-in aiosmtpd dev mail catcher, auto-seeded admin dev@belfry.local. Docker: docker compose up -d --build; docker build -t openbelfry-local . && docker run -d --name openbelfry-local -p 8180:8100 -v belfry-data:/data openbelfry-local; docker logs -f openbelfry-local. Podman equivalents. Auto-detect helper ./run.sh up down logs status reset. Live local endpoints: http://127.0.0.1:8180/ Home, /.well-known/belfry.json Discovery, /connect/authorize Sign in OAuth PKCE, /console Admin Console, /apps App Approvals, /health Health. Test sign-in with dev@belfry.local zero SMTP, 6-digit code in container logs, approve local apps at http://127.0.0.1:8180/apps. OPENBELFRY_ORIGIN=http://127.0.0.1:8180 node dist/cli.js setup.',
   },
   {
     section: 'nip46',

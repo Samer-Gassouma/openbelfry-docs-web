@@ -79,3 +79,6 @@ Built a static-exportable Vite + React + TypeScript documentation site for OpenB
    - `npm run typecheck` and `npm run build` exit 0.
    - `grep -riE '1a231d|2b3a31|33453a|f89b0e|d6ff52|f3f6f1' src` returns nothing.
    - Smoke-tested in browser: three-column layout, theme toggle persistence, page routing, tabs, search modal, and video wiring.
+
+## 2026-12-21 23:29 RunLocally verified container commands
+- RunLocally page, search and nav updated with verified openbelfry-local-container (ffe108f) Docker/Podman commands and endpoints. typecheck+build pass. Docs container served on 127.0.0.1:8181.
